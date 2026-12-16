@@ -91,6 +91,30 @@ expect "balance: zone half empty"  1 'zone "wide" is 1000px wide but its content
 expect "balance: off centre"       1 "picture sits 220px left of centre.*shift everything right by about 220" -- node "$S" check "$OUT/bal.js" --scene 2
 expect "balance: empty zone"       1 'zone "empty" has nothing inside it'  -- node "$S" check "$OUT/bal.js" --scene 3
 expect "--out works like -o"       0 "bal-out\.png"                        -- node "$S" still "$OUT/bal.js" --scene 2 --out "$OUT/bal-out.png"
+mkdir -p "$OUT/themed"
+printf '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"><rect width="120" height="60" fill="#0E7490"/></svg>' > "$OUT/themed/logo.svg"
+printf '{ "accent": "#0E7490", "logo": "logo.svg", "footer": "example.com" }' > "$OUT/themed/scenes-theme.json"
+cp "$SKILL/assets/starter.js" "$OUT/themed/t.js"
+expect "theme beside the file"     0 "theme: .*scenes-theme.json \(beside the scene file\)" -- node "$S" check "$OUT/themed/t.js"
+expect "theme applied in still"    0 "t-themed\.png" -- node "$S" still "$OUT/themed/t.js" -o "$OUT/t-themed.png"
+printf '{ "colour": "red" }' > "$OUT/bad-theme.json"
+expect "theme: unknown key"        2 "unknown key colour"  -- node "$S" check "$OUT/themed/t.js" --theme "$OUT/bad-theme.json"
+printf '{ "logo": "missing.svg" }' > "$OUT/nologo.json"
+expect "theme: logo missing"       2 "logo missing.svg not found" -- env SCENES_THEME="$OUT/nologo.json" node "$S" check "$OUT/themed/t.js"
+cat > "$OUT/notes.js" <<'EOF2'
+Kit.diagram({ title: 'x', size: [1200, 760], loop: 3 }, d => {
+  const a = d.box(220, 250, 300, 100, { title: 'A' }), b = d.box(600, 250, 300, 100, { title: 'B' }), c = d.box(980, 250, 300, 100, { title: 'C' });
+  const L = d.lanes([a, b, c]); L.msg(a, b, { step: 1, label: 'go' }); L.note('Wait a bit', { over: b }); L.note('All agree on keys'); L.msg(b, c, { step: 2, label: 'next' });
+});
+EOF2
+cat > "$OUT/note-stranger.js" <<'EOF2'
+Kit.diagram({ title: 'x', size: [1200, 760], loop: 3 }, d => {
+  const a = d.box(300, 250, 300, 100, { title: 'A' }), b = d.box(900, 250, 300, 100, { title: 'B' }), z = d.box(600, 600, 100, 60, { title: 'Z' });
+  d.lanes([a, b]).note('x', { over: z });
+});
+EOF2
+expect "lanes: note over a party"  0 "ok$"                 -- node "$S" check "$OUT/notes.js"
+expect "lanes: note over stranger" 1 "over must be a party" -- node "$S" check "$OUT/note-stranger.js"
 expect "unknown option refused"    2 'unknown option "--output"'           -- node "$S" still "$OUT/bal.js" --output "$OUT/x.png"
 
 echo "== cold-test tooling"

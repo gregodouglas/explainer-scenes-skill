@@ -12,6 +12,7 @@ const theme = {
   sans: "'Plus Jakarta Sans Variable','Plus Jakarta Sans',Inter,system-ui,sans-serif",
   mono: "'JetBrains Mono Variable','JetBrains Mono',Menlo,Consolas,monospace",
   brand: null, // SVG string drawn in an 84x84 box, top right
+  footer: '',  // default footer line for every diagram
 };
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -112,7 +113,7 @@ class Node {
 /* ---------- scene ---------- */
 let uid = 0;
 class Scene {
-  constructor({ title = '', subtitle = '', footer = '', chapter = null, duration = 8, bg, size = [W, H], diagram = false } = {}) {
+  constructor({ title = '', subtitle = '', footer = theme.footer || '', chapter = null, duration = 8, bg, size = [W, H], diagram = false } = {}) {
     const [cw, ch] = size;
     Object.assign(this, { title, chapter, duration, W: cw, H: ch, diagram, nodes: [], layers: {}, cues: [], id: 's' + (uid++) });
     const svg = this.svg = document.createElementNS(NS, 'svg');
@@ -182,7 +183,7 @@ class Scene {
     return this;
   }
   /* Message flow between parties: a dashed lifeline under each, messages stacked top to bottom.
-     lanes(parties, {top, gap}) -> .msg(from, to, {step, label, note, reply, color}) .note(str, {sub}) .space(px) .group(title, {color}, () => {...}) .end(y) .y */
+     lanes(parties, {top, gap}) -> .msg(from, to, {step, label, note, reply, color}) .note(str, {sub, over}) .space(px) .group(title, {color}, () => {...}) .end(y) .y */
   lanes(parties, o = {}) {
     const sc = this, xs = new Map(parties.map(p => [p, p.x + p.box.x + p.box.w / 2])), lefts = [...xs.values()].sort((a, b) => a - b);
     const lo = lefts[0], hi = lefts[lefts.length - 1], gap = o.gap ?? 26;
@@ -209,10 +210,16 @@ class Scene {
         if (mo.note) { m.note = sc.label(tx, line + 30, mo.note, { size: 20, weight: 500, fill: theme.muted }); if (m.note.box.w > room - 30) sc.warn(`note "${mo.note}" is ${Math.ceil(m.note.box.w - room + 30)}px too wide for the ${Math.round(room)}px between lifelines: shorten it`); }
         y = line + (mo.note ? 46 : 8) + gap; return m;
       },
-      note(str, no = {}) { // something one or both sides do, between the outer lifelines
-        const w = Math.max(measure(str, 22, 700), no.sub ? measure(no.sub, 19, 500) : 0) + 48, h = no.sub ? 70 : 46, cy = y + 6 + h / 2;
-        const n = sc.node((lo + hi) / 2, cy, rect(-w / 2, -h / 2, w, h, 14, no.fill || theme.soft) + text(0, no.sub ? -6 : 8, str, { size: 22, weight: 700, anchor: 'middle', fill: no.color || theme.ink }) + (no.sub ? text(0, 22, no.sub, { size: 19, anchor: 'middle', fill: theme.muted }) : ''), w, h);
-        if (w > hi - lo - 24) sc.warn(`lanes note "${str}" is wider than the space between the outer lifelines: shorten it`);
+      note(str, no = {}) { // work done in place. over: a party (on its lifeline) or [a, b] (across them); default across all
+        const over = no.over == null ? null : [].concat(no.over);
+        if (over && over.some(p => !xs.has(p))) throw new Error('lanes.note: over must be a party passed to lanes(), or a list of them');
+        const ox = over ? over.map(p => xs.get(p)) : [lo, hi], a = Math.min(...ox), b = Math.max(...ox), tw = Math.max(measure(str, 22, 700), no.sub ? measure(no.sub, 19, 500) : 0) + 48;
+        const cx = (a + b) / 2, crosses = w => lefts.some(v => Math.abs(v - cx) < w / 2 + 4), single = over && a === b;
+        const w = single || !crosses(tw) ? tw : Math.max(tw, b - a + 80), h = no.sub ? 70 : 46, cy = y + 6 + h / 2; // a note over lifelines covers them all, with room to spare
+        const n = sc.node(cx, cy, rect(-w / 2, -h / 2, w, h, 14, no.fill || theme.soft) + text(0, no.sub ? -6 : 8, str, { size: 22, weight: 700, anchor: 'middle', fill: no.color || theme.ink }) + (no.sub ? text(0, 22, no.sub, { size: 19, anchor: 'middle', fill: theme.muted }) : ''), w, h);
+        n.overLines = new Set(parties.filter(p => xs.get(p) >= cx - w / 2 && xs.get(p) <= cx + w / 2 && xs.get(p) >= a - 1 && xs.get(p) <= b + 1));
+        const near = single && lefts.filter(v => v !== a).map(v => Math.abs(v - a)).sort((p, q) => p - q)[0];
+        if (near && w / 2 > near - 24) sc.warn(`lanes note "${str}" is too wide to sit over one lifeline (${Math.ceil(w)}px, ${Math.round(near)}px to the next): shorten it, or set over: [a, b]`);
         y = cy + h / 2 + gap; return n;
       },
       group(title, go = {}, build) { // a zone around the messages built inside
@@ -445,9 +452,9 @@ class Scene {
       }
       for (const z of zones) if (z.zone.head) for (let i = 1; i < 60; i++) if (inside(l.at(i / 60), z.zone.head, 4)) { out.push(`link ${name(l.from)} -> ${name(l.to)} crosses the title of zone "${z.zone.title}": route it elsewhere (bendAt, from/to) or move the zone`); break; }
     }
-    for (const ln of this.nodes.filter(n => n.lifeline)) { const { x, top, bottom, of } = ln.lifeline, owner = of.el.textContent.trim().slice(0, 20);
+    for (const ln of this.nodes.filter(n => n.lifeline)) { const { x, top, bottom, of } = ln.lifeline, owner = [...of.el.querySelectorAll('text')].map(e => e.textContent.trim()).filter(Boolean)[0] || 'party';
       for (const z of zones) if (z.zone.head && x > z.zone.head.l && x < z.zone.head.r && top < z.zone.head.b && bottom > z.zone.head.t) out.push(`lifeline of "${owner}" crosses the title of zone "${z.zone.title}": use titleAt to put it between lifelines, or a shorter title`);
-      for (const n of ns) { if (n === of || n.over === of) continue; const l = n.x + n.full.x, r = l + n.full.w, t = n.y + n.full.y, b = t + n.full.h;
+      for (const n of ns) { if (n === of || n.over === of || n.overLines?.has(of)) continue; const l = n.x + n.full.x, r = l + n.full.w, t = n.y + n.full.y, b = t + n.full.h;
         if (x > l + 4 && x < r - 4 && b > top && t < bottom) out.push(`object ${name(n)} sits on the lifeline of "${owner}": move it between the lifelines or narrow it`); }
     }
     for (const n of ns) { if (n.gateOf) continue; // anything half in, half out of a zone

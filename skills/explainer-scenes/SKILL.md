@@ -8,7 +8,7 @@ compatibility: Any agent that can write files and run shell commands. Needs Node
 
 A diagram is one small JavaScript file. The kit supplies the artwork, arrows, looping motion and layout checks. That file is the source: keep it, because every later change is an edit to it.
 
-Commands below use `$S` for the absolute path of `scripts/scenes.mjs` in this skill's folder: set `S=/path/to/explainer-scenes/scripts/scenes.mjs` once, or type the path. All commands print the output path and exit non-zero on failure; errors name the line in your file.
+Commands below use `$S` for the absolute path of `scripts/scenes.mjs`, in the folder that holds this SKILL.md. Write that full path in each command, or set `S=` first in the same command: many agent shells forget variables between commands. All commands print the output path and exit non-zero on failure; errors name the line in your file.
 
 First time on a machine, run `node $S doctor`. It starts the browser for real and says whether Node, a browser and ffmpeg work, and what to set if not.
 
@@ -48,7 +48,12 @@ Find the `.js` source first; if only a GIF or PNG exists, rebuild the source fro
 
 ## Style
 
-Set it once at the top of the file: `Object.assign(Kit.theme, { accent: '#0E7490', brand: '<rect .../>' })`. `brand` is SVG for an 84x84 box at top right, for the user's own logo. `footer` in the options takes a handle or site name.
+A user's house style lives in a theme file, so every diagram gets it without code: `scenes-theme.json` beside the diagram, or any file named by `--theme file.json` or `SCENES_THEME`. Every command prints `theme: <file>` when one applies.
+
+```json
+{ "accent": "#0E7490", "logo": "logo.svg", "footer": "example.com · engineering newsletter" }
+```
+`logo` is an SVG file, relative to the theme, drawn in an 84x84 box at top right. `footer` is the default footer line; `footer: ''` in a diagram's options turns it off. Other keys are the `Kit.theme` colours below. For a one-off change, `Object.assign(Kit.theme, { accent: '#0E7490' })` at the top of the diagram file.
 
 For product logos, use official SVG through `d.tile(x, y, { svg, viewBox, label })`; don't redraw them from memory. When the user names another publication as inspiration, match its clarity and pacing and keep this kit's own artwork, with no copied layouts, names or branding.
 

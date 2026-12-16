@@ -2,6 +2,7 @@
 // node scenes.mjs new my-diagram.js   copies a small working starter
 // node scenes.mjs <check|still|gif|html|svg|sheet|mp4> scenes.js [-o out] [--scene N] [--t SECONDS] [--fps N] [--width 1200] [--audio voice.mp3]
 // node scenes.mjs doctor              says what is installed and what is missing
+// A theme (accent, logo, footer...) comes from --theme file.json, else SCENES_THEME, else scenes-theme.json beside the scene file.
 // Needs Node 22+, Chrome, Chromium or Edge (set CHROME if it isn't found), and ffmpeg for gif and mp4 (set FFMPEG). No npm install.
 import { spawn, execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync, renameSync, statSync, readdirSync } from 'node:fs';
@@ -10,8 +11,9 @@ import { join, dirname, basename, resolve, delimiter } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const USAGE = `usage: scenes.mjs new file.js
-       scenes.mjs <check|still|gif|html|svg|sheet|mp4> file.js [-o out] [--scene N] [--t S] [--fps N] [--width PX] [--audio file] [--json]
-       scenes.mjs doctor`;
+       scenes.mjs <check|still|gif|html|svg|sheet|mp4> file.js [-o out] [--scene N] [--t S] [--fps N] [--width PX] [--audio file] [--theme file.json] [--json]
+       scenes.mjs doctor
+theme: --theme file.json, else SCENES_THEME, else scenes-theme.json beside the scene file`;
 const NODE_OK = +process.versions.node.split('.')[0] >= 22;
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 const env = process.env, win = process.platform === 'win32';
@@ -38,7 +40,7 @@ const ffmpegVersion = () => { try { return execFileSync(FFMPEG, ['-version'], { 
 const [cmd, src, ...rest] = process.argv.slice(2);
 for (let i = 0; i < rest.length; i++) if (rest[i] === '--out') rest[i] = '-o'; // a common guess
 const opt = (k, d) => { const i = rest.indexOf(k); return i < 0 ? d : rest[i + 1]; };
-const OPTS = ['-o', '--scene', '--t', '--fps', '--width', '--audio'], FLAGS = ['--json'];
+const OPTS = ['-o', '--scene', '--t', '--fps', '--width', '--audio', '--theme'], FLAGS = ['--json'];
 if (cmd === 'doctor') {
   const found = findChrome(), runs = found && browserStarts(found), chrome = found && runs, ff = ffmpegVersion();
   console.log(`node    ${NODE_OK ? 'ok' : 'TOO OLD, need 22+'}  ${process.version}`);
@@ -63,6 +65,32 @@ try { execFileSync(process.execPath, ['--check', src], { stdio: 'pipe' }); } cat
   const [where, ...more] = String(e.stderr).trim().split('\n\n'); console.error(where + '\n' + (more.find(b => /Error/.test(b)) || '').split('\n')[0]); process.exit(1);
 }
 const assets = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets');
+const THEME_KEYS = ['accent', 'ink', 'muted', 'line', 'card', 'bg', 'soft', 'road', 'navy', 'ok', 'okBg', 'warn', 'warnBg', 'bad', 'badBg', 'info', 'infoBg', 'chapters', 'sans', 'mono', 'logo', 'brand', 'footer'];
+function loadTheme() { // JSON with Kit.theme keys, plus logo (an SVG file, relative to the theme) and footer
+  const beside = join(dirname(resolve(src)), 'scenes-theme.json');
+  const [from, file] = opt('--theme') ? ['--theme', opt('--theme')] : env.SCENES_THEME ? ['SCENES_THEME', env.SCENES_THEME] : existsSync(beside) ? ['beside the scene file', beside] : [];
+  if (!file) return null;
+  const fail = m => { console.error(`theme ${file} (${from}): ${m}`); process.exit(2); }, path = resolve(file);
+  if (!existsSync(path)) fail('not found');
+  let t; try { t = JSON.parse(readFileSync(path, 'utf8')); } catch (e) { fail(`not valid JSON: ${e.message}`); }
+  if (!t || typeof t !== 'object' || Array.isArray(t)) fail('must be a JSON object');
+  const bad = Object.keys(t).filter(k => !THEME_KEYS.includes(k)); if (bad.length) fail(`unknown key ${bad.join(', ')}. Keys: ${THEME_KEYS.join(' ')}`);
+  for (const [k, v] of Object.entries(t)) if (k === 'chapters' ? !Array.isArray(v) || v.some(c => typeof c !== 'string') : typeof v !== 'string') fail(`${k} must be ${k === 'chapters' ? 'a list of colours' : 'a string'}`);
+  if (t.logo) {
+    const lp = resolve(dirname(path), t.logo); if (!existsSync(lp)) fail(`logo ${t.logo} not found (looked for ${lp})`);
+    const svg = readFileSync(lp, 'utf8').replace(/<\?xml[^>]*\?>|<!DOCTYPE[^>]*>|<!--[\s\S]*?-->/gi, '').trim();
+    if (!/^<svg[\s>]/i.test(svg)) fail(`logo ${t.logo} must be an SVG file`);
+    t.brand = svg.replace(/^<svg\b([^>]*)>/i, (m, a) => { // draw it in the 84x84 logo box, keeping its proportions
+      const n = k => (a.match(new RegExp(`\\s${k}="([\\d.]+)(px)?"`)) || [])[1], box = /viewBox=/i.test(a) ? '' : n('width') && n('height') ? ` viewBox="0 0 ${n('width')} ${n('height')}"` : '';
+      if (!box && !/viewBox=/i.test(a)) fail(`logo ${t.logo} needs a viewBox, or width and height in plain numbers`);
+      return `<svg${a.replace(/\s(width|height|x|y)="[^"]*"/g, '')}${box} x="0" y="0" width="84" height="84">`;
+    });
+    delete t.logo;
+  }
+  console.error(`theme: ${file}${from === '--theme' ? '' : ` (${from})`}`);
+  return t;
+}
+const THEME = ['check', 'still', 'gif', 'html', 'svg', 'sheet', 'mp4'].includes(cmd) ? loadTheme() : null;
 const ext = { gif: 'gif', html: 'html', still: 'png', sheet: 'png', svg: 'svg', mp4: 'mp4' }[cmd];
 const out = resolve(opt('-o', `${basename(src).replace(/\.js$/, '')}.${ext}`));
 const fps = +opt('--fps', cmd === 'gif' ? 20 : 30), only = opt('--scene');
@@ -73,7 +101,7 @@ let userLine = 0, userEnd = 0; // line of the page where the user's file starts,
 const page = () => { const html = readFileSync(join(assets, 'player.html'), 'utf8')
   .replace('/*FONTS*/', () => font('Plus Jakarta Sans Variable', 'plus-jakarta-sans-latin-wght-normal.woff2') + font('JetBrains Mono Variable', 'jetbrains-mono-latin-wght-normal.woff2'))
   .replace('/*KIT*/', () => inline(readFileSync(join(assets, 'kit.js'), 'utf8')))
-  .replace('/*ART*/', () => inline(readFileSync(join(assets, 'art.js'), 'utf8')))
+  .replace('/*ART*/', () => inline(readFileSync(join(assets, 'art.js'), 'utf8') + (THEME ? `\nObject.assign(Kit.theme, ${JSON.stringify(THEME)});` : '')))
   ; userLine = html.slice(0, html.indexOf('/*SCENES*/')).split('\n').length; const code = readFileSync(src, 'utf8'); userEnd = userLine + code.split('\n').length; return html.replace('/*SCENES*/', () => inline(code)); };
 const where = msg => { // first stack frame inside the user's file, as file:line:col
   const hit = [...msg.matchAll(/p\.html:(\d+):(\d+)/g)].find(m => +m[1] >= userLine && +m[1] < userEnd);

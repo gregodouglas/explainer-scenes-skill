@@ -77,8 +77,8 @@ numbered steps, flowing arrows.
 
 1. **Baseline batch.** `tests/cold/run.sh claude` and `codex` (once it has credits) on all prompts; keep
    `summary.md` as the baseline. Add an opencode harness to `run.sh`.
-2. **Theme file.** Let a user keep their own logo, accent and footer in one file (for example `--theme my-theme.js` or
-   a `SCENES_THEME` variable) instead of repeating `Object.assign(Kit.theme, ...)` in every diagram.
+2. **House theme.** The theme file works (`scenes-theme.json`, `--theme`, `SCENES_THEME`). Make the owner's own one
+   once they supply a logo SVG, accent colour and footer line; keep it outside this repo.
 3. **Grow the library from real use.** Add an icon or layout when a diagram needs it, not ahead of time.
 
 After changing `assets/` or `scripts/`, run `tests/run.sh` and look at a still from each example.

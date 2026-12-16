@@ -15,6 +15,12 @@ All notable changes to this project are documented here. The format follows
   for their gap, and a lot of empty canvas at the bottom of a diagram (with the height to use).
 - `check` reports empty space: a zone whose contents use under half its width or height (with the size to use), a
   zone whose contents sit to one side, a zone with nothing in it, and a picture off centre (with the shift to use).
+- Theme files: `scenes-theme.json` beside a diagram, `--theme file.json` or `SCENES_THEME` sets the accent and other
+  colours, a logo (an SVG file) and a default footer for every diagram, with no code in the diagram file. Unknown
+  keys, a missing logo and bad JSON are refused with the reason.
+- `lanes.note(str, { over })`: over one party puts the note on its lifeline; over `[a, b]` spans them. With no `over`,
+  a note that would cover a lifeline widens to span them all instead of sitting on the middle one.
+- `--out` works like `-o`; an unknown option is refused instead of ignored.
 - Zones take `titleAt` to centre the title at an x.
 - `tests/cold/`: cold-test evals. `run.sh <codex|claude>` gives a fresh agent each fixed prompt (`cdn`, `webhook`,
   and a `refine` task with a fixture) and `score.mjs` scores it from the transcript and a re-run of `check`:

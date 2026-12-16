@@ -58,7 +58,8 @@ For protocols, logins and API calls: parties across the top, a dashed lifeline u
 const L = d.lanes([client, server], { top, gap });     // parties: boxes, icons or people, left to right
 const m1 = L.msg(client, server, { step: 1, label: 'ClientHello', note: 'key share' });
 const m2 = L.msg(server, client, { step: 2, label: 'ServerHello', reply: true });  // reply: dashed, grey
-L.note('Both derive keys', { sub: 'ECDHE + HKDF' });  // work done in place, between the outer lifelines
+L.note('Both derive keys', { sub: 'ECDHE + HKDF' });  // work done in place, across all the lifelines
+L.note('Wait 1 minute', { over: worker });           // on one party's lifeline; over: [a, b] spans two
 L.group('encrypted', { color }, () => { L.msg(...); L.msg(...); });  // a zone around these messages
 d.sequence([m1, m2, ...]);                             // the dot walks them in order
 ```
@@ -84,4 +85,4 @@ For a deliberate overlap, such as a check badge on a tile, set `badge.over = til
 
 ## Colours
 
-`Kit.theme`: accent ink muted line card bg road navy, ok warn bad info (and `okBg` etc.), `chapters[]`.
+`Kit.theme`: accent ink muted line card bg road navy, ok warn bad info (and `okBg` etc.), `chapters[]`, `brand` (SVG for the logo box), `footer`. A theme file (`scenes-theme.json`, `--theme`, `SCENES_THEME`) sets the same keys, with `logo` naming an SVG file in place of `brand`.
