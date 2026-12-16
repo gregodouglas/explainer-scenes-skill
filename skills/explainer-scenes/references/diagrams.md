@@ -10,7 +10,7 @@ Check facts before drawing. Arrow direction is a claim: draw who starts the exch
 | The reader wants to know | Layout | Motion |
 |---|---|---|
 | What happens, in what order | Numbered links between boxes, zones for boundaries | `sequence` |
-| How options differ | 2x2 or side-by-side panels, identical layout, one line of text each | `send` or `cycle`, different in each panel |
+| How options differ | Four: 2x2 panels (pattern 2). Three: columns side by side (pattern 5). Identical layout in each, one line of text each | `send` or `cycle`, different in each panel; one shared event at the same time in every panel shows the difference |
 | Who sends what to whom, in order (protocol, login, API call) | Parties across the top, lifelines, messages down the page with `d.lanes` (pattern 4); `group` for a phase | `sequence` over the messages |
 | What sits on what | Full-width boxes or zones stacked in layers (`diagrams.js` pattern 3) | `cycle` on the links that cross layers |
 | How it gets out of hand, and the fix | Two panels, before on top | Many dots, then few |
@@ -30,6 +30,7 @@ Check facts before drawing. Arrow direction is a claim: draw who starts the exch
 
 ## Spacing
 - Columns for 1200 wide: two at 320 and 880, three at 220, 600 and 980.
+- Three panels side by side are only 350px wide: put step badges on the links and the words in a numbered key under each panel (`d.badge` plus left-aligned `d.text`, as in pattern 5). A labelled dot (`send(t, { label })`) can carry a short value along the arrow.
 - Link with a numbered label: leave 190 to 230px between box edges. Vertical: 150 or more.
 - Zones: 30px or more around contents, and keep the top 60px free for the zone title. Stacked zones need 120px or more between them if a labelled link crosses the gap.
 - Put link labels in the gaps between objects and zones, not on an edge: move them with `labelAt`, a fraction of the link's length from its start.

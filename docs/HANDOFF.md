@@ -79,6 +79,12 @@ numbered steps, flowing arrows.
   `check` now measures loop seams and frozen stretches. Even spacing in the sheet can miss every dot of a step:
   trust `check` for timing, the sheet for what each moment looks like.
 
+- Pattern 5 (three columns), 2026-12-16: one Sonnet subagent, REST vs GraphQL vs gRPC prompt, empty folder. It copied
+  the pattern's `panel` function, key and motion helper, `check` clean after one loop-length fix, looked at the still
+  and the sheet, 43 s, GIF 0.37 MB. Fixed from it: mono `d.text` wrapped by sans widths (a brace touched the panel
+  edge, which only the still showed), and the key was ambiguous (it listed a second call against the reply arrow),
+  so the pattern's key is now `{ ask, reply }`.
+
 ## Not tested
 
 - Windows at all.
@@ -95,18 +101,13 @@ numbered steps, flowing arrows.
 
 ## Next
 
-1. **Three-column comparison pattern.** Both comparison agents (REST vs GraphQL vs gRPC) built three side-by-side
-   panels from scratch; the only comparison example is a 2x2 grid. Add it as pattern 5 in
-   `assets/examples/diagrams.js` (solid zones about 350px wide, labels sized for narrow columns, call names under
-   each panel), mention it in SKILL.md step 2 and `references/diagrams.md`, then give one fresh Sonnet subagent the
-   same comparison prompt to confirm it gets used.
-2. **Colour presets.** The owner wants a few built-in light and dark colour schemes rather than a personal brand
+1. **Colour presets.** The owner wants a few built-in light and dark colour schemes rather than a personal brand
    theme. Build them on the theme file (`scenes-theme.json`, `--theme`, `SCENES_THEME`), e.g. a `preset` key or
    named themes in `assets/themes/`. Dark needs `bg`, `card`, `ink`, `muted`, `line`, `soft` and the zone tints to
    work together; check icons and shadows on dark. Show them in the README.
-3. **Public release.** The repo is private; making it public is the owner's decision.
-4. **Paid baselines.** `tests/cold/run.sh claude` and `codex` (Codex workspace was out of credits) when worth the
+2. **Public release.** The repo is private; making it public is the owner's decision.
+3. **Paid baselines.** `tests/cold/run.sh claude` and `codex` (Codex workspace was out of credits) when worth the
    cost. Add an opencode harness to `run.sh`.
-5. **Grow the library from real use.** Add an icon or layout when a diagram needs it, not ahead of time.
+4. **Grow the library from real use.** Add an icon or layout when a diagram needs it, not ahead of time.
 
 After changing `assets/` or `scripts/`, run `tests/run.sh` and look at a still from each example.

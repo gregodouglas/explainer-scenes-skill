@@ -157,7 +157,9 @@ class Scene {
   }
   /* wrapped paragraph, centred on x,y */
   text(x, y, w, str, o = {}) {
-    const size = o.size || 22, weight = o.weight || 500, lines = String(str).split('\n').flatMap(par => { const out = ['']; for (const wd of par.split(' ')) { const t = out[out.length - 1]; if (t && measure(t + ' ' + wd, size, weight) > w) out.push(wd); else out[out.length - 1] = t ? t + ' ' + wd : wd; } return out; });
+    const size = o.size || 22, weight = o.weight || 500, font = o.mono ? theme.mono : theme.sans, lines = String(str).split('\n').flatMap(par => { const out = ['']; for (const wd of par.split(' ')) { const t = out[out.length - 1]; if (t && measure(t + ' ' + wd, size, weight, font) > w) out.push(wd); else out[out.length - 1] = t ? t + ' ' + wd : wd; } return out; });
+    const wide = lines.map(l => [l, measure(l, size, weight, font)]).find(([, lw]) => lw > w + 1); // one word longer than the width can't wrap
+    if (wide) this.warn(`text "${wide[0]}" is ${Math.ceil(wide[1] - w)}px wider than its ${w}px width: shorten it, add a space to break it, or set w to ${Math.ceil(wide[1] / 10) * 10}`);
     const lh = size * 1.38, h = lh * lines.length, left = o.align === 'left';
     return this.node(x, y, lines.map((l, i) => text(left ? -w / 2 : 0, -h / 2 + lh * (i + .74), l, { fill: theme.muted, anchor: left ? 'start' : 'middle', ...o, size, weight })).join(''), w, h);
   }
@@ -410,7 +412,7 @@ class Scene {
     /* send(t): a dot travels the path. o: {dur, from, to, color, label, back} */
     nd.send = (t, so = {}) => {
       const col = so.color || theme.chapters[1], lw = so.label ? measure(so.label, 20, 700, theme.mono) + 28 : 0;
-      const dot = new Node(this, 0, 0, so.label ? rect(-lw / 2, -19, lw, 38, 19, col) + text(0, 7, so.label, { size: 20, weight: 700, mono: true, fill: '#fff', anchor: 'middle' }) : `<circle r="19" fill="${col}" opacity=".2"/><circle r="12" fill="${col}"/>`, { x: 0, y: 0, w: 0, h: 0 }, { layer: 'packets', link: true });
+      const dot = new Node(this, 0, 0, so.label ? rect(-lw / 2, -19, lw, 38, 19, col) + text(0, 7, so.label, { size: 20, weight: 700, mono: true, fill: '#fff', anchor: 'middle' }) : `<circle r="19" fill="${col}" opacity=".2"/><circle r="12" fill="${col}"/>`, { x: 0, y: 0, w: 0, h: 0 }, { layer: so.label ? 'top' : 'packets', link: true }); // a labelled dot passes over step badges, not under
       const dur = so.dur || 1.1, f0 = so.from ?? (so.back ? 1 : 0), f1 = so.to ?? (so.back ? 0 : 1), pos = new Node(this, 0, 0, '', {}, { parent: dot.el, child: true });
       pos.set('f', t, dur, f0, f1); dot.set('o', t, .12, 0, 1, 'linear'); if (!so.stay) dot.set('o', t + dur - .1, .12, 1, 0, 'linear');
       const base = dot.apply.bind(dot); dot.apply = tt => { const pt = at(pos.val('f', tt, f0)); dot.x = pt.x; dot.y = pt.y; return base(tt); };

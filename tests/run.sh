@@ -165,6 +165,8 @@ Kit.diagram({ title: 'x', size: [1200, 900], loop: 3 }, d => {
 EOF2
 expect "zone note crossed by a link"  1 'crosses the note of zone "cluster"' -- node "$S" check "$OUT/note.js"
 expect "label hides a short arrow"    1 "hides most of its link"            -- node "$S" check "$OUT/note.js"
+printf "Kit.diagram({ title: 'x', size: [700, 500], loop: 3 }, d => { d.text(350, 300, 200, '{user{name,orders}}x', { mono: true }); });\n" > "$OUT/mono.js"
+expect "mono text measured in mono"  1 'text "\{user\{name,orders\}\}x" is .*px wider than its 200px width' -- node "$S" check "$OUT/mono.js"
 expect "unknown option refused"    2 'unknown option "--output"'           -- node "$S" still "$OUT/bal.js" --output "$OUT/x.png"
 
 echo "== README samples check clean"

@@ -79,3 +79,39 @@ Kit.diagram({ title: 'How *Sign in with…* works', subtitle: 'OAuth 2.0 authori
   steps.push(L.msg(app, browser, { step: 8, label: 'Signed in', note: 'session cookie, never the tokens' }));
   d.sequence(steps);
 });
+
+// Pattern 5: three columns. Same client, server and arrows in each, so only the behaviour differs.
+// Columns are narrow (350px), so links carry only step badges; the words go in a numbered key under each panel.
+// Arrow 1 is the request and arrow 2 the reply, so the key says what each carries: key.ask, then key.reply.
+// One event (a new message at 3s) happens in all three at once, and the dots show when each client hears of it.
+Kit.diagram({ title: 'How does the page hear about *new messages*?', subtitle: 'Polling, long polling and WebSocket, same chat app', size: [1200, 1180], loop: 8 }, d => {
+  const C = Kit.theme.chapters, news = 3;
+  const panel = (cx, color, title, key, note, verdict, tone, play) => {
+    d.zone(cx, 655, 350, 930, { solid: true, title, color });
+    const page = d.box(cx, 320, 270, 110, { icon: 'laptop', title: 'Browser', sub: 'chat page', color });
+    const api = d.box(cx, 640, 270, 110, { icon: 'server', title: 'Server', sub: 'chat API', color });
+    const ask = d.link(page, api, { from: 'bottom', to: 'top', shift: -60, step: 1, color });
+    const tell = d.link(api, page, { from: 'top', to: 'bottom', shift: 60, step: 2, color: Kit.theme.muted });
+    [key.ask, key.reply].forEach((k, i) => { // numbered key: badge, then what that arrow carries, in mono
+      d.badge(cx - 140, 770 + i * 52, i + 1);
+      d.text(cx + 30, 770 + i * 52, 260, k, { size: 20, weight: 600, mono: true, align: 'left', fill: Kit.theme.ink });
+    });
+    d.text(cx, 920, 300, note, { size: 21 });
+    d.pill(cx, 1040, verdict, tone, 22);
+    api.pulse(news);
+    play(ask, tell, page);
+  };
+  const go = (l, t, label, color) => l.send(t, { dur: .8, label, color });
+  panel(220, C[0], 'Polling', { ask: 'GET /inbox, every 2 s', reply: 'mostly []' }, 'Simple, but most replies are empty and news waits for the next poll', 'many empty replies', 'warn', (ask, tell, page) => {
+    [.2, 2.1, 4, 5.9].forEach((t, i) => { go(ask, t, 'new?', C[0]); go(tell, t + 1, i === 2 ? '1 new' : '[ ]', i === 2 ? Kit.theme.accent : Kit.theme.muted); });
+    page.pulse(5.8);
+  });
+  panel(600, C[1], 'Long polling', { ask: 'GET /inbox, held', reply: 'sent when news' }, 'The server holds each request open until there is something to send', 'one wait per message', 'info', (ask, tell, page) => {
+    const hold = (t, until) => ask.send(t, { dur: until - t, from: .9, to: .9, label: 'held', color: C[1] }); // parked at the server
+    go(ask, .2, 'new?', C[1]); hold(1, news + .1); go(tell, news + .1, '1 new', Kit.theme.accent); page.pulse(news + .9);
+    go(ask, news + 1.2, 'new?', C[1]); hold(news + 2, 7.8);
+  });
+  panel(980, C[2], 'WebSocket', { ask: 'upgrade, once', reply: 'push each message' }, 'One connection stays open, and the server sends the moment news arrives', 'one open connection', 'ok', (ask, tell, page) => {
+    go(ask, .2, 'hello', C[2]); go(tell, news + .1, '1 new', Kit.theme.accent); page.pulse(news + .9); go(tell, 5.6, 'typing', Kit.theme.muted);
+  });
+});

@@ -36,6 +36,11 @@ All notable changes to this project are documented here. The format follows
 - `labelSide: 'left' | 'right'` puts a link's step badge on the line and the words to one side. Shifted straight
   pairs get it automatically: labels go to the outside (vertical) or above and below (horizontal).
 - Zones take `titleAt` to centre the title at an x.
+- Pattern 5 in `diagrams.js`: three options side by side in 350px columns (polling, long polling, WebSocket), with
+  step badges on the links, a numbered key under each panel, and one shared event so the motion shows the difference.
+- A dot with a label (`send(t, { label })`) draws above step badges instead of sliding under them.
+- `d.text` with `mono: true` wraps by the mono font's widths (it measured the sans font, so mono lines ran past their
+  width), and `check` reports a word too long to wrap, with the width that fits.
 - `tests/cold/`: cold-test evals. `run.sh <codex|claude>` gives a fresh agent each fixed prompt (`cdn`, `webhook`,
   and a `refine` task with a fixture) and `score.mjs` scores it from the transcript and a re-run of `check`:
   real CLI or improvised renderer, check rounds, final check, GIF size, per-prompt expectations, objects moved,

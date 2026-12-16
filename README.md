@@ -42,13 +42,15 @@ is in [`docs/samples/`](docs/samples), with the prompt in its first lines.
 | ![A CDN cache hit served from the edge, and a cache miss fetched from the origin](docs/img/cdn-hit-miss.gif) | ![An order flowing from shopper to API to queue to warehouse](docs/img/place-an-order.gif) |
 | *"...how a CDN serves a web page, both a cache hit and a cache miss"* | *Refine: "step 3 should go to the queue, not the database"* |
 
-And the four patterns that ship with the skill, in [`assets/examples/diagrams.js`](skills/explainer-scenes/assets/examples/diagrams.js):
+And the five patterns that ship with the skill, in [`assets/examples/diagrams.js`](skills/explainer-scenes/assets/examples/diagrams.js):
 
 | Numbered flow | Comparison panels |
 |---|---|
 | ![kubectl apply, seven steps, a dot walking each step](docs/img/kubectl-apply.gif) | ![Four load-balancing strategies in four panels](docs/img/load-balancing.gif) |
 | **Layers** | **Message flow** |
 | ![A container's app and files above, the runtime, and the shared Linux kernel below](docs/img/layers.png) | ![OAuth sign-in between browser, app and auth server in eight numbered messages](docs/img/message-flow.png) |
+| **Three columns** | |
+| ![Polling, long polling and WebSocket side by side: one new message reaches each browser at a different time](docs/img/three-columns.gif) | |
 
 ## What `check` catches
 
@@ -76,7 +78,7 @@ wide"*, *"set the height in size to about 1080"*, *"start it by 2.85s"*. It exit
 - **`scripts/scenes.mjs`**: one CLI. `new`, `check` (with `--json`), `still`, `sheet`, `gif`, `svg`, `html`, `mp4`,
   `doctor`. Errors name the line in the diagram file.
 - **`assets/kit.js`, `assets/art.js`**: components, links, timeline and checks; 25 icons, 8 people, a gate.
-- **`assets/examples/`**: four diagram patterns, three narrated scenes, and a catalog of every asset.
+- **`assets/examples/`**: five diagram patterns, three narrated scenes, and a catalog of every asset.
 - **`references/`**: component API, diagram design rules, storyboarding for narrated video.
 
 ## Requirements
