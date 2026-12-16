@@ -67,6 +67,11 @@ numbered steps, flowing arrows.
   paid Claude run hit the same merge). REST vs GraphQL vs gRPC panels: labels on parallel vertical arrows had no
   room beside the lines. Each became a fix: `note({ over })`, the `$S` wording, the merged-links check,
   `labelSide` with automatic outside labels for shifted pairs.
+  Round 2, same four prompts after those fixes: refine caught the merged arrows at its first `check`; webhook
+  used `note({ over })` unprompted with `check` clean first time; nobody tripped on `$S`. Remaining snags, fixed:
+  two agents read a piped `check` as passing (now a closing problem count), box text a few px too wide took three
+  rounds (now names the line and the width that fits), a zone placed by its corner (doc now says centre), and
+  footers crowding the picture (now checked).
 
 ## Not tested
 

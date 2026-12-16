@@ -169,7 +169,8 @@ class Scene {
     let s = rect(-w / 2, -h / 2, w, h, 16, o.fill || theme.card, c, 2.5, 'filter="url(#shadow)"'), tx = 0, ty = -th / 2, anchor = 'middle', room = w - 32;
     if (ic && o.stack) { const all = k + 12 + th; s += pic(0, -all / 2 + k / 2); ty = -all / 2 + k + 12; }
     else if (ic) { s += pic(-w / 2 + 18 + iw / 2, 0); tx = -w / 2 + 18 + iw + 14; anchor = 'start'; room = w - iw - 50; }
-    const widest = Math.max(measure(o.title, 18, 700), ...subs.map(l => measure(l, 18, 500))); if (widest > room) this.warn(`box "${o.title}" text is ${Math.ceil(widest - room)}px too wide: shorten it, widen the box${ic ? ', or set a smaller iconSize' : ''}`);
+    const lines = [[o.title, measure(o.title, 18, 700)], ...subs.map(l => [l, measure(l, 18, 500)])], [wl, widest] = lines.sort((p, q) => q[1] - p[1])[0];
+    if (widest > room) this.warn(`box "${o.title}": "${wl}" is ${Math.ceil(widest - room)}px too wide even at the smallest text size: shorten it, or make the box ${Math.ceil((w + widest - room) / 10) * 10} wide${ic ? ', or set a smaller iconSize' : ''}`);
     if ((ic && o.stack ? k + 12 + th : th) > h - 16) this.warn(`box "${o.title}" needs more height`);
     s += text(tx, ty + 23, o.title, { size: fit(o.title, room, 26, 700, theme.sans), weight: 700, anchor });
     subs.forEach((l, i) => s += text(tx, ty + 51 + i * 27, l, { size: fit(l, room, 20, 500, theme.sans), fill: theme.muted, anchor }));
@@ -481,6 +482,9 @@ class Scene {
         if (ox > 6 && oy > 6 && (r.l < Z.l - 2 || r.r > Z.r + 2 || r.t < Z.t - 2 || r.b > Z.b + 2)) out.push(`${n.tagOf ? 'label' : 'object'} ${name(n)} sits on the edge of zone "${Z.title}": ${n.tagOf ? 'shorten it, widen the zone, or move it with labelAt, labelDx or labelDy' : 'move it fully inside or outside'}`); }
     }
     if (this.diagram) out.push(...this.balance(ns, zones));
+    const foot = this.nodes.find(n => n.footer);
+    if (foot) { const top = foot.y + foot.full.y, low = Math.max(...this.nodes.filter(n => !n.chrome && !n.link && !n.child && (n.full.w || n.lifeline || n.zone)).map(n => n.lifeline ? n.lifeline.bottom : n.zone ? n.zone.b : n.y + n.full.y + n.full.h));
+      if (low > top - 28 && low < top + 4) out.push(`the footer is only ${Math.max(0, Math.round(top - low))}px below the picture: set the height in size to about ${Math.ceil((this.H + 40 - (top - low)) / 10) * 10}`); }
     return [...new Set(out)];
   }
   /* Empty halves: a zone whose contents use a small part of it, or a picture that sits off to one side. */

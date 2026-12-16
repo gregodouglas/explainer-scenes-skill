@@ -130,6 +130,15 @@ Kit.diagram({ title: 'x', size: [1200, 900], loop: 3 }, d => {
 });
 EOF2
 expect "links that merge are reported" 1 "run along the same line" -- node "$S" check "$OUT/merge.js"
+cat > "$OUT/tight.js" <<'EOF2'
+Kit.diagram({ title: 'x', footer: 'example.com', size: [1200, 600], loop: 3 }, d => {
+  d.zone(600, 375, 1080, 320, { title: 'z' });
+  d.box(600, 380, 220, 110, { icon: 'server', title: 'API', sub: 'HTTP/2, protobuf, gzip' });
+});
+EOF2
+expect "box text: names line and width" 1 '"HTTP/2, protobuf, gzip" is .*px too wide.*make the box [0-9]+ wide' -- node "$S" check "$OUT/tight.js"
+expect "footer too close"            1 "footer is only .*px below the picture" -- node "$S" check "$OUT/tight.js"
+expect "check ends with a summary"   1 "problems: fix each one and run check again" -- node "$S" check "$OUT/tight.js"
 expect "unknown option refused"    2 'unknown option "--output"'           -- node "$S" still "$OUT/bal.js" --output "$OUT/x.png"
 
 echo "== cold-test tooling"

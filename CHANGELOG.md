@@ -23,6 +23,8 @@ All notable changes to this project are documented here. The format follows
 - `--out` works like `-o`; an unknown option is refused instead of ignored.
 - `check` reports two links that run along the same line (a shared channel or the last stretch into one side of a
   node), which read as one arrow.
+- `check` ends with a count of problems, so a piped or chained run can't be mistaken for a pass; flags a footer
+  crowded against the picture; and a box whose text is too wide names the line and the box width that fits.
 - `labelSide: 'left' | 'right'` puts a link's step badge on the line and the words to one side. Shifted straight
   pairs get it automatically: labels go to the outside (vertical) or above and below (horizontal).
 - Zones take `titleAt` to centre the title at an x.

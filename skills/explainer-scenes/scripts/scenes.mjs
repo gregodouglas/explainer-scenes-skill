@@ -145,6 +145,7 @@ try {
     let n = 0; const report = [];
     for (const i of picks) { const w = await b.run(`scenes[${i}].check()`); n += w.length; report.push({ scene: i + 1, title: info[i].title, seconds: info[i].duration, problems: w }); if (!rest.includes('--json')) console.log(`${i + 1}. ${info[i].title} (${info[i].duration}s): ${w.length ? '' : 'ok'}`); w.forEach(x => rest.includes('--json') || console.log('   ' + x)); }
     if (rest.includes('--json')) console.log(JSON.stringify(report, null, 1));
+    if (n && !rest.includes('--json')) console.log(`${n} problem${n > 1 ? 's' : ''}: fix each one and run check again (exit code 1)`);
     process.exitCode = n ? 1 : 0;
   } else if (cmd === 'still') {
     const i = picks[0]; await b.run(`show(${i},${opt('--t', info[i].diagram ? 0 : info[i].duration)})`); writeFileSync(out, await b.shot('png', info[i].H, info[i].W)); console.log(out);

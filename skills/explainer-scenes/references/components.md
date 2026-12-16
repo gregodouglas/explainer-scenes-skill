@@ -24,7 +24,7 @@ Kit.scene({ title: 'Plain *accent*', chapter: [2, 9, 'Networking'], duration: 8 
 | `s.terminal(x, y, w, h, lines, {title, size})` | `"$ cmd"` typed, `"+ "` green, `"! "` red, `"# "` dim, else output. `node.play(t, from, to)` returns its end time |
 | `s.code(x, y, w, {file, lines, diff})` | Height follows the lines. With `diff`, start lines with `+`, `-` or a space |
 | `s.review(x, y, w, {title, n, file, add, del, look, by, status, tone})` | Change-request card, 216 high. `node.status.enter(t)` reveals the pill |
-| `s.zone(x, y, w, h, {title, note, color, solid, dashed, titleAt})` | Boundary behind other objects. `solid` gives a coloured header. `titleAt: x` centres the title at x |
+| `s.zone(x, y, w, h, {title, note, color, solid, dashed, titleAt})` | Boundary behind other objects. x, y is its centre, like every object, not its corner: a zone from x 60 to 1140 and y 200 to 600 is `zone(600, 400, 1080, 400)`. `solid` gives a coloured header. `titleAt: x` centres the title at x |
 | `s.text(x, y, w, str, {size, align, weight, fill})` | Wrapped paragraph, w = line width |
 | `s.badge(x, y, n, color)` | Number in a circle, when it isn't on a link |
 | `s.pill(x, y, text, tone)` | tones: ok warn bad info plain |
