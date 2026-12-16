@@ -49,6 +49,11 @@ numbered steps, flowing arrows.
   RFC 8446. Gaps: Codex never opened its still (SKILL.md step 4 now says rendering is not looking, and the final
   message must say whether it looked), and both runs hand-built lifelines because the kit has no sequence pattern.
 
+- Codex CLI, after `d.lanes` (2026-12-16, same TLS request, rule installed): used `lanes` with `msg`, `note`,
+  two `group`s, `space` and `end`, no hand-drawn lifelines; `check` clean on the first run; correct against
+  RFC 8446; GIF 0.77 MB at 800px. It said it inspected the still, but `codex exec --json` logged no image-view
+  call, so that is unconfirmed.
+
 ## Not tested
 
 - Windows at all.
@@ -65,11 +70,10 @@ numbered steps, flowing arrows.
 
 ## Next
 
-1. **Measure `lanes` cold.** Rerun the Codex TLS request and confirm it uses `d.lanes` instead of hand-drawn lifelines.
-2. **Repeatable cold-test evals** (`tests/cold/`), then an opencode run.
-3. **Theme file.** Let a user keep their own logo, accent and footer in one file (for example `--theme my-theme.js` or
+1. **Repeatable cold-test evals** (`tests/cold/`), then an opencode run.
+2. **Theme file.** Let a user keep their own logo, accent and footer in one file (for example `--theme my-theme.js` or
    a `SCENES_THEME` variable) instead of repeating `Object.assign(Kit.theme, ...)` in every diagram.
-4. **Balance check.** Report a zone or panel whose contents fill less than about half of it.
-5. **Grow the library from real use.** Add an icon or layout when a diagram needs it, not ahead of time.
+3. **Balance check.** Report a zone or panel whose contents fill less than about half of it.
+4. **Grow the library from real use.** Add an icon or layout when a diagram needs it, not ahead of time.
 
 After changing `assets/` or `scripts/`, run `tests/run.sh` and look at a still from each example.
