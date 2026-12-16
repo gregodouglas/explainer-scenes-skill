@@ -11,6 +11,7 @@ Check facts before drawing. Arrow direction is a claim: draw who starts the exch
 |---|---|---|
 | What happens, in what order | Numbered links between boxes, zones for boundaries | `sequence` |
 | How options differ | 2x2 or side-by-side panels, identical layout, one line of text each | `send` or `cycle`, different in each panel |
+| Who sends what to whom, in order (protocol, login, API call) | Parties across the top, lifelines, messages down the page with `d.lanes` (pattern 4); `group` for a phase | `sequence` over the messages |
 | What sits on what | Full-width boxes or zones stacked in layers (`diagrams.js` pattern 3) | `cycle` on the links that cross layers |
 | How it gets out of hand, and the fix | Two panels, before on top | Many dots, then few |
 | Who may pass | Links crossing a zone edge at a gate | Allowed dots pass; a refused one stops with `send(t, {to: .4, stay: true})` |

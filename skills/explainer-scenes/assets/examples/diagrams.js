@@ -56,3 +56,26 @@ Kit.diagram({ title: "What's under a *container*?", subtitle: 'Each container ge
   d.link(runtime, files, { step: 2, label: 'unpacks' });
   d.link(runtime, kernel, { step: 3, label: 'namespaces,\ncgroups', labelAt: .32 });
 });
+
+// Pattern 4: message flow. Parties across the top, a lifeline under each, numbered messages down the page.
+// lanes.msg() stacks each message one row lower, so there are no y positions to work out.
+Kit.diagram({ title: 'How *Sign in with…* works', subtitle: 'OAuth 2.0 authorization code flow with PKCE', size: [1200, 1300], loop: 10 }, d => {
+  const C = Kit.theme.chapters;
+  const browser = d.box(220, 250, 310, 110, { icon: 'laptop', title: 'Browser', sub: 'you' });
+  const app = d.box(600, 250, 310, 110, { icon: 'globe', title: 'App', sub: 'shop.example.com', color: C[1] });
+  const auth = d.box(980, 250, 310, 110, { icon: 'key', title: 'Auth server', sub: 'id.example.com', color: C[3] });
+  const L = d.lanes([browser, app, auth]);
+  const steps = [
+    L.msg(browser, app, { step: 1, label: 'Sign in' }),
+    L.msg(app, browser, { step: 2, label: 'Go to login', note: 'with a code challenge', reply: true }),
+    L.msg(browser, auth, { step: 3, label: 'Log in, approve', note: 'password and consent stay here' }),
+    L.msg(auth, browser, { step: 4, label: 'Back, with a code', reply: true }),
+    L.msg(browser, app, { step: 5, label: 'Here is the code' }),
+  ];
+  L.group('server to server', { color: C[3] }, () => {
+    steps.push(L.msg(app, auth, { step: 6, label: 'Code + verifier', note: 'proves the same app asked' }));
+    steps.push(L.msg(auth, app, { step: 7, label: 'Tokens', reply: true }));
+  });
+  steps.push(L.msg(app, browser, { step: 8, label: 'Signed in', note: 'session cookie, never the tokens' }));
+  d.sequence(steps);
+});

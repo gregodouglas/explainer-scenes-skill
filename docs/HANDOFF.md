@@ -65,9 +65,8 @@ numbered steps, flowing arrows.
 
 ## Next
 
-1. **Sequence pattern.** Both TLS runs drew lifelines by hand. Add `s.lifeline` (or a pattern in `diagrams.js`)
-   for message flows between two to four parties, and make `check` see lifelines crossing zone titles.
-2. **opencode cold test.**
+1. **Measure `lanes` cold.** Rerun the Codex TLS request and confirm it uses `d.lanes` instead of hand-drawn lifelines.
+2. **Repeatable cold-test evals** (`tests/cold/`), then an opencode run.
 3. **Theme file.** Let a user keep their own logo, accent and footer in one file (for example `--theme my-theme.js` or
    a `SCENES_THEME` variable) instead of repeating `Object.assign(Kit.theme, ...)` in every diagram.
 4. **Balance check.** Report a zone or panel whose contents fill less than about half of it.

@@ -67,6 +67,19 @@ expect "ffmpeg missing" 1 "needs ffmpeg"                      -- env FFMPEG=/non
 expect "browser blocked: doctor" 1 "BLOCKED"                    -- env CHROME=/usr/bin/false node "$S" doctor
 expect "browser blocked: render" 1 "could not start.*escalation" -- env CHROME=/usr/bin/false node "$S" still "$OUT/starter.js"
 
+echo "== message flows (lanes)"
+printf "Kit.diagram({ title: 'x', size: [1200, 700], loop: 3 }, d => {\n  const a = d.box(300, 250, 260, 100, { title: 'A' }), b = d.box(900, 250, 260, 100, { title: 'B' });\n  d.lanes([a, b]).msg(a, a, { label: 'self' });\n});\n" > "$OUT/lane-self.js"
+printf "Kit.diagram({ title: 'x', size: [1200, 700], loop: 3 }, d => {\n  const a = d.box(300, 250, 260, 100, { title: 'A' }), b = d.box(900, 250, 260, 100, { title: 'B' }), c = d.box(600, 600, 100, 60, { title: 'C' });\n  d.lanes([a, b]).msg(a, c, { label: 'x' });\n});\n" > "$OUT/lane-stranger.js"
+printf "Kit.diagram({ title: 'x', size: [1200, 900], loop: 3 }, d => {\n  const a = d.box(300, 250, 260, 100, { title: 'A' }), b = d.box(900, 250, 260, 100, { title: 'B' });\n  const L = d.lanes([a, b]); d.sequence([L.msg(a, b, { step: 1, label: 'a label far too long to fit between these two lifelines at all' })]);\n  d.zone(600, 600, 1000, 200, { title: 'a zone whose title runs over the left lifeline' });\n  d.box(300, 440, 200, 80, { title: 'On it' }); L.space(400);\n});\n" > "$OUT/lane-bad.js"
+expect "lanes: message to itself"   1 "message to itself.*lane-self\.js:3:"  -- node "$S" check "$OUT/lane-self.js"
+expect "lanes: end not a party"     1 "must be parties"                      -- node "$S" check "$OUT/lane-stranger.js"
+expect "lanes: label too wide"      1 "too wide for the .*px between lifelines" -- node "$S" check "$OUT/lane-bad.js"
+expect "lanes: lifeline in title"   1 'lifeline of "A" crosses the title'    -- node "$S" check "$OUT/lane-bad.js"
+expect "lanes: object on lifeline"  1 'sits on the lifeline of "A"'          -- node "$S" check "$OUT/lane-bad.js"
+
+printf "Kit.diagram({ title: 'x', size: [1200, 1200], loop: 3 }, d => { d.box(600, 300, 260, 100, { title: 'A' }); });\n" > "$OUT/tall.js"
+expect "empty canvas at bottom" 1 "empty canvas at the bottom: set the height" -- node "$S" check "$OUT/tall.js"
+
 echo "== skill folder"
 fm="$(awk 'NR==1&&/^---$/{f=1;next} f&&/^---$/{exit} f' "$SKILL/SKILL.md")"
 grep -q '^name: explainer-scenes$' <<<"$fm" && ok "frontmatter name matches folder" || bad "frontmatter name matches folder"

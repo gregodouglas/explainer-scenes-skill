@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Message flows: `d.lanes(parties)` draws a lifeline under each party, and `msg`, `note` and `group` stack
+  numbered messages down the page with no y positions to set. Labels sit beside the sender; groups cover only the
+  parties they use, with the title between lifelines. Pattern 4 in `diagrams.js` (OAuth sign-in with PKCE).
+- `check` reports lifelines crossing a zone title, objects sitting on a lifeline, message labels and notes too wide
+  for their gap, and a lot of empty canvas at the bottom of a diagram (with the height to use).
+- Zones take `titleAt` to centre the title at an x.
+
 ## [0.1.0] - 2026-12-15
 
 First release.

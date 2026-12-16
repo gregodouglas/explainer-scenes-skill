@@ -127,7 +127,7 @@ class Scene {
       const put = (x, y, str, o) => new Node(this, x, y, text(0, 0, str, o), { x: 0, y: -o.size * .8, w: measure(o.raw ? plain : str, o.size, o.weight, theme.sans), h: o.size }, { layer: 'top' });
       if (title) put(m, 92, esc(title).replace(/\*(.+?)\*/g, `<tspan fill="${theme.accent}">$1</tspan>`), { size: fs, weight: 800, raw: true, spacing: -1 });
       if (subtitle) put(m, 138, subtitle, { size: fit(subtitle, tw, 26, 500, theme.sans), weight: 500, fill: theme.muted });
-      if (footer) put(m, ch - 34, footer, { size: 21, weight: 600, fill: theme.muted });
+      if (footer) put(m, ch - 34, footer, { size: 21, weight: 600, fill: theme.muted }).footer = true;
       if (theme.brand) new Node(this, cw - m - 84, 44, theme.brand, { x: 0, y: 0, w: 84, h: 84 }, { layer: 'top' });
       return;
     }
@@ -180,6 +180,51 @@ class Scene {
     links.forEach((l, i) => { const t = a + i * each, d = Math.min(1.2, each * .78); l.send(t, { dur: d, color: o.color || theme.accent }); if (l.tag) l.tag.pulse(t); (Array.isArray(l.to) ? l.to : [l.to]).forEach(n => n.container || n.pulse(t + d - .08)); });
     return this;
   }
+  /* Message flow between parties: a dashed lifeline under each, messages stacked top to bottom.
+     lanes(parties, {top, gap}) -> .msg(from, to, {step, label, note, reply, color}) .note(str, {sub}) .space(px) .group(title, {color}, () => {...}) .end(y) .y */
+  lanes(parties, o = {}) {
+    const sc = this, xs = new Map(parties.map(p => [p, p.x + p.box.x + p.box.w / 2])), lefts = [...xs.values()].sort((a, b) => a - b);
+    const lo = lefts[0], hi = lefts[lefts.length - 1], gap = o.gap ?? 26;
+    let y = o.top ?? Math.max(...parties.map(p => p.y + p.full.y + p.full.h)) + 46, bottom = null, used = null;
+    const lines = parties.map(p => { // drawn once the last row is known
+      const x = xs.get(p), top = p.y + p.box.y + p.box.h + 10, n = this.node(x, top, '<path fill="none" stroke="' + theme.line + '" stroke-width="3" stroke-dasharray="6 8"/>', 0, 0, { layer: 'zones' });
+      n.lifeline = { x, top, get bottom() { return bottom ?? y + 4; }, of: p }; let drawn = false;
+      n.custom = () => { if (!drawn) { n.el.firstChild.setAttribute('d', `M0 0V${n.lifeline.bottom - top}`); drawn = true; } return ''; };
+      return n;
+    });
+    const L = {
+      parties, lines, get y() { return y; },
+      space(px) { y += px; return L; },
+      end(at) { bottom = at; return L; },
+      msg(a, b, mo = {}) {
+        if (!xs.has(a) || !xs.has(b)) throw new Error('lanes.msg: both ends must be parties passed to lanes()');
+        if (a === b) throw new Error('lanes.msg: a message to itself; use lanes.note() for work done in one place');
+        const xa = xs.get(a), xb = xs.get(b), line = y + 45, dir = Math.sign(xb - xa);
+        const next = dir > 0 ? lefts.find(v => v > xa) : [...lefts].reverse().find(v => v < xa), room = Math.abs(next - xa), tx = (xa + next) / 2;
+        const pa = sc.node(xa, line, '', 0, 0), pb = sc.node(xb, line, '', 0, 0), x0 = xa + dir * 14, x1 = xb - dir * 14;
+        const m = sc.link(pa, pb, { kind: mo.reply ? 'flow' : 'arrow', still: true, width: 3.5, color: mo.color || (mo.reply ? theme.muted : theme.chapters[0]), step: mo.step, label: mo.label, labelDy: -26, labelAt: (tx - x0) / (x1 - x0), stepColor: mo.stepColor });
+        m.from = a; m.to = b; m.lane = { xa, xb }; if (used) used.push(xa, xb);
+        if (m.tag && m.tag.box.w > room - 40) sc.warn(`message "${mo.label || mo.step}" is ${Math.ceil(m.tag.box.w - room + 40)}px too wide for the ${Math.round(room)}px between lifelines: shorten it or move the parties apart`);
+        if (mo.note) { m.note = sc.label(tx, line + 30, mo.note, { size: 20, weight: 500, fill: theme.muted }); if (m.note.box.w > room - 30) sc.warn(`note "${mo.note}" is ${Math.ceil(m.note.box.w - room + 30)}px too wide for the ${Math.round(room)}px between lifelines: shorten it`); }
+        y = line + (mo.note ? 46 : 8) + gap; return m;
+      },
+      note(str, no = {}) { // something one or both sides do, between the outer lifelines
+        const w = Math.max(measure(str, 22, 700), no.sub ? measure(no.sub, 19, 500) : 0) + 48, h = no.sub ? 70 : 46, cy = y + 6 + h / 2;
+        const n = sc.node((lo + hi) / 2, cy, rect(-w / 2, -h / 2, w, h, 14, no.fill || theme.soft) + text(0, no.sub ? -6 : 8, str, { size: 22, weight: 700, anchor: 'middle', fill: no.color || theme.ink }) + (no.sub ? text(0, 22, no.sub, { size: 19, anchor: 'middle', fill: theme.muted }) : ''), w, h);
+        if (w > hi - lo - 24) sc.warn(`lanes note "${str}" is wider than the space between the outer lifelines: shorten it`);
+        y = cy + h / 2 + gap; return n;
+      },
+      group(title, go = {}, build) { // a zone around the messages built inside
+        if (typeof go === 'function') [build, go] = [go, {}];
+        const top = y, outer = used; used = []; y += 62; build(); const mine = used.length ? used : lefts; used = outer && outer.concat(mine);
+        const a0 = Math.min(...mine), a1 = Math.max(...mine), pad = go.pad ?? 110, l = Math.max(60, a0 - pad), r = Math.min(sc.W - 60, a1 + pad); // only the parties it uses
+        const h = y - top - gap + 22, cx = (l + r) / 2, w = r - l, inside = lefts.filter(v => v >= a0 && v <= a1);
+        const mids = inside.slice(1).map((v, i) => [v - inside[i], (v + inside[i]) / 2]).sort((p, q) => q[0] - p[0]); // title in the widest gap
+        const z = sc.zone(cx, top + h / 2, w, h, { title, color: go.color, dashed: go.dashed, titleAt: go.titleAt ?? (mids[0] ? mids[0][1] : cx) }); y = top + h + gap; return z;
+      },
+    };
+    return L;
+  }
   pill(x, y, str, tone = 'ok', size = 24) {
     const p = pillSvg(0, 0, str, tone, size);
     return this.node(x, y, `<g transform="translate(${-p.w / 2} 0)">${p.svg}</g>`, p.w, size * 1.7, { layer: 'top' });
@@ -210,10 +255,11 @@ class Scene {
   zone(x, y, w, h, o = {}) {
     const c = o.color || theme.chapters[1], solid = o.solid;
     const svg = solid ? card(w, h, 18) + topBar(w, h, 58, 18, c) + text(-w / 2 + 24, -h / 2 + 38, o.title || '', { size: 25, weight: 800, fill: '#fff' }) + text(w / 2 - 24, -h / 2 + 37, o.note || '', { size: 21, mono: true, fill: '#fff', anchor: 'end' })
-      : rect(-w / 2, -h / 2, w, h, 18, c + '0D', c, 2.5, o.dashed ? 'stroke-dasharray="10 9"' : '') + text(-w / 2 + 24, -h / 2 + 40, o.title || '', { size: 23, weight: 600, mono: true, fill: c }) + text(w / 2 - 24, -h / 2 + 40, o.note || '', { size: 20, mono: true, fill: theme.muted, anchor: 'end' });
+      : rect(-w / 2, -h / 2, w, h, 18, c + '0D', c, 2.5, o.dashed ? 'stroke-dasharray="10 9"' : '') + text(o.titleAt != null ? o.titleAt - x : o.titleAlign === 'center' ? 0 : -w / 2 + 24, -h / 2 + 40, o.title || '', { size: 23, weight: 600, mono: true, fill: c, anchor: o.titleAt != null || o.titleAlign === 'center' ? 'middle' : 'start' }) + text(w / 2 - 24, -h / 2 + 40, o.note || '', { size: 20, mono: true, fill: theme.muted, anchor: 'end' });
     const z = this.node(x, y, svg, w, h, { layer: 'zones', container: true }), L = x - w / 2, T = y - h / 2;
     z.zone = { l: L, t: T, r: L + w, b: T + h, title: o.title || '' };
-    if (o.title) z.zone.head = solid ? { l: L, t: T, r: L + w, b: T + 58 } : { l: L + 18, t: T + 14, r: L + 30 + measure(o.title, 23, 600, theme.mono), b: T + 52 };
+    const tw = o.title ? measure(o.title, 23, 600, theme.mono) : 0;
+    if (o.title) z.zone.head = solid ? { l: L, t: T, r: L + w, b: T + 58 } : o.titleAt != null || o.titleAlign === 'center' ? { l: (o.titleAt ?? x) - tw / 2 - 6, t: T + 14, r: (o.titleAt ?? x) + tw / 2 + 6, b: T + 52 } : { l: L + 18, t: T + 14, r: L + 30 + tw, b: T + 52 };
     return z;
   }
   /* app window. body: {table:{cols,rows}} | {files:[[kind,name,note]], head} | {svg} ; sidebar:{title,items} */
@@ -387,6 +433,8 @@ class Scene {
       if (n === l.from || n === l.to || n.gateOf || n.tagOf === l || n.over === l.from || n.over === l.to) continue;
       for (let i = 1; i < 60; i++) { const q = l.at(i / 60); if (q.x > n.x + n.full.x && q.x < n.x + n.full.x + n.full.w && q.y > n.y + n.full.y && q.y < n.y + n.full.y + n.full.h) { out.push(`link ${name(l.from)} -> ${name(l.to)} runs behind ${name(n)}`); break; } }
     }
+    if (this.diagram) { const low = Math.max(...this.nodes.filter(n => !n.link && !n.child && (n.full.w || n.lifeline)).map(n => n.lifeline ? n.lifeline.bottom : n.y + n.full.y + n.full.h)), spare = this.H - low - (this.nodes.some(n => n.footer) ? 70 : 30);
+      if (spare > 140) out.push(`${Math.round(spare)}px of empty canvas at the bottom: set the height in size to about ${Math.ceil((this.H - spare + 40) / 10) * 10}`); }
     const zones = this.nodes.filter(n => n.zone), inside = (q, r, pad = 0) => q.x > r.l - pad && q.x < r.r + pad && q.y > r.t - pad && q.y < r.b + pad;
     const absBox = n => ({ l: n.x + n.box.x, r: n.x + n.box.x + n.box.w, t: n.y + n.box.y, b: n.y + n.box.y + n.box.h });
     for (const l of this.nodes.filter(n => n.at)) {
@@ -395,6 +443,11 @@ class Scene {
         for (let i = 4; i < 57; i++) if (inside(l.at(i / 60), r, -4)) { out.push(`link ${name(l.from)} -> ${name(l.to)} passes through ${name(n)}: change from/to, or set bendAt`); break; }
       }
       for (const z of zones) if (z.zone.head) for (let i = 1; i < 60; i++) if (inside(l.at(i / 60), z.zone.head, 4)) { out.push(`link ${name(l.from)} -> ${name(l.to)} crosses the title of zone "${z.zone.title}": route it elsewhere (bendAt, from/to) or move the zone`); break; }
+    }
+    for (const ln of this.nodes.filter(n => n.lifeline)) { const { x, top, bottom, of } = ln.lifeline, owner = of.el.textContent.trim().slice(0, 20);
+      for (const z of zones) if (z.zone.head && x > z.zone.head.l && x < z.zone.head.r && top < z.zone.head.b && bottom > z.zone.head.t) out.push(`lifeline of "${owner}" crosses the title of zone "${z.zone.title}": use titleAt to put it between lifelines, or a shorter title`);
+      for (const n of ns) { if (n === of || n.over === of) continue; const l = n.x + n.full.x, r = l + n.full.w, t = n.y + n.full.y, b = t + n.full.h;
+        if (x > l + 4 && x < r - 4 && b > top && t < bottom) out.push(`object ${name(n)} sits on the lifeline of "${owner}": move it between the lifelines or narrow it`); }
     }
     for (const n of ns) { if (n.gateOf) continue; // anything half in, half out of a zone
       const r = { l: n.x + n.full.x, r: n.x + n.full.x + n.full.w, t: n.y + n.full.y, b: n.y + n.full.y + n.full.h };

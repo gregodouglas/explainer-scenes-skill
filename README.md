@@ -23,7 +23,8 @@ there is no way for the agent to see that. Animated explainers (a dot walking th
 servers) are even further out of reach.
 
 This skill gives the agent a small kit and a closed loop. A diagram is one short JavaScript file built from ready-made
-components: boxes, icons, people, zones, numbered links, flowing arrows. A checker renders it in headless Chrome and
+components: boxes, icons, people, zones, numbered links, flowing arrows, and message flows (lifelines with numbered
+messages, for protocols and API calls) that lay themselves out. A checker renders it in headless Chrome and
 reports, with the fix to make, every overlap, link that runs behind an object or crosses a zone title, label sitting on
 an edge, and line of text too wide for its box. The agent fixes those, looks at a still, and exports.
 
@@ -36,8 +37,8 @@ Every frame is a pure function of time, so the still, the GIF and the HTML playe
 - **`scripts/scenes.mjs`**: one CLI. `new`, `check` (with `--json`), `still`, `sheet`, `gif`, `svg`, `html`, `mp4`,
   `doctor`. Exits non-zero on failure; errors name the line in the diagram file.
 - **`assets/kit.js`, `assets/art.js`**: components, links, timeline, layout check; 25 icons, 8 people, a gate.
-- **`assets/examples/`**: three diagram patterns (numbered flow, comparison panels, layers), three narrated scenes, and
-  a catalog of every asset.
+- **`assets/examples/`**: four diagram patterns (numbered flow, comparison panels, layers, message flow), three
+  narrated scenes, and a catalog of every asset.
 - **`references/`**: component API, diagram design rules, storyboarding for narrated video.
 
 ## Requirements
@@ -110,7 +111,9 @@ node $S gif my-diagram.js -o my-diagram.gif --width 800
 node $S html my-diagram.js -o my-diagram.html     # offline player, sharp at any size
 ```
 
-![Layers pattern: a container's app and files above, the runtime, and the shared Linux kernel below](docs/img/layers.png)
+| Layers | Message flow |
+|---|---|
+| ![Layers pattern: a container's app and files above, the runtime, and the shared Linux kernel below](docs/img/layers.png) | ![Message flow: OAuth sign-in between browser, app and auth server in eight numbered messages](docs/img/message-flow.png) |
 
 ## Known limits
 

@@ -24,7 +24,7 @@ Kit.scene({ title: 'Plain *accent*', chapter: [2, 9, 'Networking'], duration: 8 
 | `s.terminal(x, y, w, h, lines, {title, size})` | `"$ cmd"` typed, `"+ "` green, `"! "` red, `"# "` dim, else output. `node.play(t, from, to)` returns its end time |
 | `s.code(x, y, w, {file, lines, diff})` | Height follows the lines. With `diff`, start lines with `+`, `-` or a space |
 | `s.review(x, y, w, {title, n, file, add, del, look, by, status, tone})` | Change-request card, 216 high. `node.status.enter(t)` reveals the pill |
-| `s.zone(x, y, w, h, {title, note, color, solid, dashed})` | Boundary behind other objects. `solid` gives a coloured header |
+| `s.zone(x, y, w, h, {title, note, color, solid, dashed, titleAt})` | Boundary behind other objects. `solid` gives a coloured header. `titleAt: x` centres the title at x |
 | `s.text(x, y, w, str, {size, align, weight, fill})` | Wrapped paragraph, w = line width |
 | `s.badge(x, y, n, color)` | Number in a circle, when it isn't on a link |
 | `s.pill(x, y, text, tone)` | tones: ok warn bad info plain |
@@ -49,6 +49,25 @@ Kit.scene({ title: 'Plain *accent*', chapter: [2, 9, 'Networking'], duration: 8 
 - `.draw(t, dur)` draws it in (scenes).
 - `.send(t, {dur, color, label, back, from, to, stay})` moves a dot along it. `{to: .3, stay: true}` stops it part way.
 - `.gate(f)` puts a closed barrier at fraction f; then `.enter(t)`, `.open(t)`, `.close(t)`, `.shake(t)`. The arm needs about 110px to its right.
+
+## Message flows
+
+For protocols, logins and API calls: parties across the top, a dashed lifeline under each, messages stacked down the page in order. Copy pattern 4 in `assets/examples/diagrams.js`.
+
+```js
+const L = d.lanes([client, server], { top, gap });     // parties: boxes, icons or people, left to right
+const m1 = L.msg(client, server, { step: 1, label: 'ClientHello', note: 'key share' });
+const m2 = L.msg(server, client, { step: 2, label: 'ServerHello', reply: true });  // reply: dashed, grey
+L.note('Both derive keys', { sub: 'ECDHE + HKDF' });  // work done in place, between the outer lifelines
+L.group('encrypted', { color }, () => { L.msg(...); L.msg(...); });  // a zone around these messages
+d.sequence([m1, m2, ...]);                             // the dot walks them in order
+```
+- Each `msg`, `note` and `group` goes one row lower; you never set a y. `L.space(px)` adds a gap, `L.y` is the next free y, `L.end(y)` stops the lifelines at y.
+- `top` defaults to just below the parties; `gap` (26) is the space between rows. Set the canvas height after a first `check`: it says when there is empty space at the bottom.
+- The label and note sit in the gap next to the sender, so they must fit the space between two neighbouring lifelines: about 380px with three parties at 1200 wide. Keep labels to the message name, notes to a few words.
+- A message that skips a party is fine; the label stays beside the sender.
+- `msg` returns a link, so `send`, `cycle` and `color` work as on any link. A message to its own sender is an error: use `note`.
+- `group` covers only the parties its messages use, with the title between two lifelines (`titleAt: x` moves it).
 
 ## Verbs on any node
 
