@@ -134,6 +134,7 @@ skills/explainer-scenes/   the skill: copy or link this folder
   assets/                  kit, artwork, player page, starter, examples, fonts
   references/              detail loaded on demand
 tests/run.sh               regression tests (examples, exports, error messages, guards)
+tests/cold/                cold-test evals: fresh agents on fixed prompts, scored
 docs/                      README images and development notes
 install.sh                 user-level install (symlinks plus doctor)
 ```

@@ -80,6 +80,11 @@ expect "lanes: object on lifeline"  1 'sits on the lifeline of "A"'          -- 
 printf "Kit.diagram({ title: 'x', size: [1200, 1200], loop: 3 }, d => { d.box(600, 300, 260, 100, { title: 'A' }); });\n" > "$OUT/tall.js"
 expect "empty canvas at bottom" 1 "empty canvas at the bottom: set the height" -- node "$S" check "$OUT/tall.js"
 
+echo "== cold-test tooling"
+bash -n "$ROOT/tests/cold/run.sh" && ok "cold run.sh parses" || bad "cold run.sh parses"
+node --check "$ROOT/tests/cold/score.mjs" && ok "cold score.mjs parses" || bad "cold score.mjs parses"
+for p in "$ROOT"/tests/cold/prompts/*/; do for f in "$p"files/*.js; do [ -e "$f" ] && expect "fixture $(basename "$f") checks clean" 0 "" -- node "$S" check "$f"; done; [ -f "$p/expect.json" ] && { node -e "JSON.parse(require('fs').readFileSync(process.argv[1]))" "$p/expect.json" && ok "$(basename "$p") expect.json parses" || bad "$(basename "$p") expect.json"; }; done
+
 echo "== skill folder"
 fm="$(awk 'NR==1&&/^---$/{f=1;next} f&&/^---$/{exit} f' "$SKILL/SKILL.md")"
 grep -q '^name: explainer-scenes$' <<<"$fm" && ok "frontmatter name matches folder" || bad "frontmatter name matches folder"

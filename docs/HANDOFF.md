@@ -54,6 +54,11 @@ numbered steps, flowing arrows.
   RFC 8446; GIF 0.77 MB at 800px. It said it inspected the still, but `codex exec --json` logged no image-view
   call, so that is unconfirmed.
 
+- Cold-test suite, 2026-12-16 (`tests/cold/`). Scorer validated on the four earlier Codex runs (improvised
+  renderer, no GIF, hand-drawn lifelines, and the lanes pass all scored as expected). First batch: Claude Code
+  `refine` PASS (one-line edit, nothing moved, looked at the still and said so, 43 s, $0.44). The Codex batch could
+  not run: its workspace is out of credits.
+
 ## Not tested
 
 - Windows at all.
@@ -70,7 +75,8 @@ numbered steps, flowing arrows.
 
 ## Next
 
-1. **Repeatable cold-test evals** (`tests/cold/`), then an opencode run.
+1. **Baseline batch.** `tests/cold/run.sh claude` and `codex` (once it has credits) on all prompts; keep
+   `summary.md` as the baseline. Add an opencode harness to `run.sh`.
 2. **Theme file.** Let a user keep their own logo, accent and footer in one file (for example `--theme my-theme.js` or
    a `SCENES_THEME` variable) instead of repeating `Object.assign(Kit.theme, ...)` in every diagram.
 3. **Balance check.** Report a zone or panel whose contents fill less than about half of it.

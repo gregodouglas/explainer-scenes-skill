@@ -4,6 +4,8 @@ This repo IS the skill. The canonical content is `skills/explainer-scenes/`; eve
 `docs/HANDOFF.md` for the design decisions, what has been tested and what is next.
 
 - Run `tests/run.sh` before committing (`QUICK=1` skips the GIF and MP4 exports). Every example must `check` clean.
+- After changing `SKILL.md`, `references/`, the kit or the CLI, run the cold tests (`tests/cold/README.md`) and compare
+  `summary.md` with the previous batch. They cost tokens: ask before running a large batch.
 - After changing `assets/` or `scripts/`, also look at a still of each example: `check` compares boxes and cannot see
   balance or a confusing route.
 - Keep the skill harness-neutral: no tool names from one agent product in `SKILL.md` or `references/` (the test greps

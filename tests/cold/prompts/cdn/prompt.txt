@@ -1,0 +1,1 @@
+Make an animated diagram showing how a CDN serves a web page, both a cache hit and a cache miss, for our engineering newsletter. Put the files in this folder.

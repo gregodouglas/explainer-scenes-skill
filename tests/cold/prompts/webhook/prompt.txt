@@ -1,0 +1,1 @@
+Make an animated diagram of how webhook delivery with retries works, for our engineering newsletter. Put the files in this folder.

@@ -14,6 +14,10 @@ All notable changes to this project are documented here. The format follows
 - `check` reports lifelines crossing a zone title, objects sitting on a lifeline, message labels and notes too wide
   for their gap, and a lot of empty canvas at the bottom of a diagram (with the height to use).
 - Zones take `titleAt` to centre the title at an x.
+- `tests/cold/`: cold-test evals. `run.sh <codex|claude>` gives a fresh agent each fixed prompt (`cdn`, `webhook`,
+  and a `refine` task with a fixture) and `score.mjs` scores it from the transcript and a re-run of `check`:
+  real CLI or improvised renderer, check rounds, final check, GIF size, per-prompt expectations, objects moved,
+  whether it looked at the still and said so, time and cost. Harness errors are reported apart from skill failures.
 
 ## [0.1.0] - 2026-12-15
 

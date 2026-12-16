@@ -1,0 +1,1 @@
+{ "note": "Architecture flow. Any pattern is fine; must show both hit and miss.", "must": ["(?i)hit", "(?i)miss"], "mustNot": [] }

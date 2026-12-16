@@ -1,0 +1,1 @@
+{ "note": "Message flow: expect d.lanes, no hand-drawn lifelines.", "must": ["\\.lanes\\(", "(?i)retr"], "mustNot": ["stroke-dasharray[^']*V\\d|V\\d[^']*stroke-dasharray"] }
