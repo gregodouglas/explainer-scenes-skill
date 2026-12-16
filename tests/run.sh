@@ -139,6 +139,23 @@ EOF2
 expect "box text: names line and width" 1 '"HTTP/2, protobuf, gzip" is .*px too wide.*make the box [0-9]+ wide' -- node "$S" check "$OUT/tight.js"
 expect "footer too close"            1 "footer is only .*px below the picture" -- node "$S" check "$OUT/tight.js"
 expect "check ends with a summary"   1 "problems: fix each one and run check again" -- node "$S" check "$OUT/tight.js"
+cat > "$OUT/seam.js" <<'EOF2'
+Kit.diagram({ title: 'x', size: [1200, 700], loop: 4 }, d => {
+  const a = d.box(300, 400, 260, 110, { title: 'A' }), b = d.box(900, 400, 260, 110, { title: 'B' });
+  b.enter(1); d.link(a, b, { step: 1, label: 'go' }).send(3.5, { dur: 1 });
+});
+EOF2
+expect "loop seam: object that enters" 1 "B @900,400 looks different at the end of the loop" -- node "$S" check "$OUT/seam.js"
+expect "loop seam: dot past the end"   1 "runs from 3.5s to 4.5s, past the 4s loop.*start it by 2.85s" -- node "$S" check "$OUT/seam.js"
+cat > "$OUT/idle.js" <<'EOF2'
+Kit.diagram({ title: 'x', size: [1200, 700], loop: 10 }, d => {
+  const a = d.box(300, 400, 260, 110, { title: 'A' }), b = d.box(900, 400, 260, 110, { title: 'B' });
+  d.icon('database', 600, 580, { label: 'db', size: 80 }).dim(0);
+  d.link(a, b, { step: 1, label: 'go' }).send(.3, { dur: 1 });
+});
+EOF2
+expect "idle: frozen GIF reported"     1 "nothing moves for .*s of the 10s loop.*set loop to about" -- node "$S" check "$OUT/idle.js"
+if node "$S" check "$OUT/idle.js" | grep -q "jumps when"; then bad "dim(0) is not a loop seam" "$(node "$S" check "$OUT/idle.js")"; else ok "dim(0) is not a loop seam"; fi
 expect "unknown option refused"    2 'unknown option "--output"'           -- node "$S" still "$OUT/bal.js" --output "$OUT/x.png"
 
 echo "== cold-test tooling"

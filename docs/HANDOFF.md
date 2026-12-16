@@ -72,6 +72,10 @@ numbered steps, flowing arrows.
   two agents read a piped `check` as passing (now a closing problem count), box text a few px too wide took three
   rounds (now names the line and the width that fits), a zone placed by its corner (doc now says centre), and
   footers crowding the picture (now checked).
+  Motion review of those eight diagrams: the five-frame sheet was too small to see dots, so `sheet` now shows six
+  labelled moments at twice the size. A diagram that used `dim(0)` flashed once per loop (fixed in the kit), and
+  `check` now measures loop seams and frozen stretches. Even spacing in the sheet can miss every dot of a step:
+  trust `check` for timing, the sheet for what each moment looks like.
 
 ## Not tested
 
@@ -82,7 +86,7 @@ numbered steps, flowing arrows.
 ## Known limits
 
 - `check` compares boxes and measures empty space. It can't judge whether a route is confusing or a corner crowded.
-- Links don't follow a node that moves. In a diagram, anything that enters, exits or moves jumps when the loop restarts.
+- Links don't follow a node that moves. In a diagram, anything that enters, exits or moves jumps when the loop restarts (`check` reports it).
 - MP4 export needs every picture in the file to be the same size; otherwise use `--scene N`.
 - Fonts are Latin only.
 - Mapping of errors to `file:line` relies on Chrome's stack format.

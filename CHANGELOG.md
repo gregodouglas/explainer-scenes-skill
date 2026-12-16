@@ -25,6 +25,10 @@ All notable changes to this project are documented here. The format follows
   node), which read as one arrow.
 - `check` ends with a count of problems, so a piped or chained run can't be mistaken for a pass; flags a footer
   crowded against the picture; and a box whose text is too wide names the line and the box width that fits.
+- `check` reports what would jump when a diagram's loop restarts (anything not back to its first-frame state, a dot
+  still moving at the end, with the time to start it by) and a loop where nothing moves for a long stretch.
+- `dim(0)` dims from the first frame instead of fading in after the restart, which flashed once per loop.
+- `sheet` of one picture shows six moments in a 3x2 grid, each labelled with its time, at twice the size.
 - `labelSide: 'left' | 'right'` puts a link's step badge on the line and the words to one side. Shifted straight
   pairs get it automatically: labels go to the outside (vertical) or above and below (horizontal).
 - Zones take `titleAt` to centre the title at an x.

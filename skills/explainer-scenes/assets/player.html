@@ -7,7 +7,7 @@ body.film{background:#fff;overflow:hidden}body.film #ui{display:none}body.film #
 #ui{display:flex;gap:12px;align-items:center;max-width:1100px;margin:14px auto;padding:0 16px}
 button{font:inherit;font-weight:700;min-width:44px;height:44px;border:1px solid #C6CDD9;border-radius:12px;background:#fff;color:inherit;padding:0 14px;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid #2563EB;outline-offset:2px}input{flex:1;min-width:60px;accent-color:#E0532F}#n{font-variant-numeric:tabular-nums;white-space:nowrap}
-.sheet{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:8px;background:#8891A3}.sheet svg{width:100%;display:block}
+.sheet{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:8px;background:#8891A3}.sheet svg{width:100%;display:block}.sheet figure{margin:0}.sheet figcaption{font:600 15px 'JetBrains Mono Variable',monospace;color:#fff;padding:4px 2px 0}
 </style></head><body>
 <div id="stage"></div>
 <div id="ui"><button id="play" aria-label="Play or pause">Pause</button><button id="prev" aria-label="Previous scene">‹</button><button id="next" aria-label="Next scene">›</button><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in scene"><span id="n"></span></div>
@@ -22,7 +22,8 @@ if (film) document.body.classList.add('film');
 function show(i, at) { if (i !== cur) { stage.replaceChildren(scenes[i].svg); cur = i; stage.style.setProperty('--ar', scenes[i].W / scenes[i].H); stage.style.setProperty('--w', scenes[i].W + 'px'); } t = at; return scenes[i].renderAt(at); }
 function exportSvg() { return new XMLSerializer().serializeToString(scenes[cur].svg).replace('<defs>', '<defs><style>' + document.querySelector('style').textContent.split('\n')[0] + '</style>'); }
 function sheet(ids) { document.body.style.overflow = 'visible'; const g = document.createElement('div'); g.className = 'sheet';
-  ids.forEach(i => [.1, .3, .5, .75, 1].forEach(f => { scenes[i].renderAt(scenes[i].duration * f); g.appendChild(scenes[i].svg.cloneNode(true)); })); document.body.replaceChildren(g); }
+  const one = ids.length === 1, fs = one ? [0, 1, 2, 3, 4, 5].map(k => (k + .5) / 6) : [.1, .3, .5, .75, 1]; if (one) g.style.gridTemplateColumns = 'repeat(3,1fr)'; // one picture: six bigger moments
+  ids.forEach(i => fs.forEach(f => { const at = scenes[i].duration * f; scenes[i].renderAt(at); const c = document.createElement('figure'); c.append(scenes[i].svg.cloneNode(true)); const cap = document.createElement('figcaption'); cap.textContent = `t = ${at.toFixed(1)}s`; c.append(cap); g.appendChild(c); })); document.body.replaceChildren(g); }
 window.ready = Kit.load().then(s => {
   if (window.fileErrors) throw new Error(fileErrors.join('; ')); if (!s.length) throw new Error('no Kit.diagram or Kit.scene in this file');
   scenes = window.scenes = s; if (film) return;

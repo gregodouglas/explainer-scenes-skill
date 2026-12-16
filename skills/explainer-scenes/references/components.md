@@ -74,7 +74,7 @@ d.sequence([m1, m2, ...]);                             // the dot walks them in 
 
 ## Verbs on any node
 
-In a diagram, use only `pulse`, `shake`, `send`, `cycle` and gates that return to where they started. Anything that enters, exits or moves will jump when the loop restarts.
+In a diagram, use only `pulse`, `shake`, `send`, `cycle` and gates that return to where they started. Anything that enters, exits or moves will jump when the loop restarts; `check` names it, and a dot still moving at the end of the loop with the time to start it by. `dim(0)` dims from the first frame. `check` also reports a loop where nothing moves for a long stretch, with the loop length to use.
 
 `enter(t, 'up'|'left'|'right'|'pop'|'fade')`, `exit(t)`, `dim(t)`, `undim(t)`, `move(t, x, y, dur)`, `scale(t, to, dur)`, `pulse(t)`, `shake(t)`.
 A node with no `enter` is visible from the start. Links don't follow a node that moves, so move things before their links are drawn.

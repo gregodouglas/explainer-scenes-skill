@@ -87,7 +87,7 @@ class Node {
     return this;
   }
   exit(t) { return this.set('o', t, .35, this.last('o', 1), 0); }
-  dim(t, to = .25) { return this.set('o', t, .4, this.last('o', 1), to); }
+  dim(t, to = .25) { return t <= 0 ? this.set('o', 0, 0, to, to) : this.set('o', t, .4, this.last('o', 1), to); } // dim(0): dimmed from the start, no fade
   undim(t) { return this.set('o', t, .4, this.last('o', 1), 1); }
   move(t, x, y, dur = .8) {
     const dx = this.last('dx', 0), dy = this.last('dy', 0);
@@ -403,7 +403,7 @@ class Scene {
       nd.tag = this.node(m.x + dx, m.y + dy, svg, bw, bh, { layer: 'top', tagOf: nd });
     }
     /* cycle(): evenly spaced dots that never stop. o: {n, trips, color, label, offset} */
-    nd.cycle = (co = {}) => { const n = co.n || 1, trips = co.trips || 1; for (let i = 0; i < n; i++) { const dot = nd.send(0, { ...co, dur: .01 }), base = Node.prototype.apply; dot.tracks = {}; dot.apply = t => { const f = (t / this.duration * trips + i / n + (co.offset || 0)) % 1, pt = at(f); dot.x = pt.x; dot.y = pt.y; dot.tracks.o = [{ t: -1, dur: 0, from: 0, to: clamp(Math.min(f, 1 - f) * len / 16, 0, 1), e: 'linear' }]; return base.call(dot, t); }; } return nd; };
+    nd.cycle = (co = {}) => { const n = co.n || 1, trips = co.trips || 1; for (let i = 0; i < n; i++) { const dot = nd.send(0, { ...co, dur: .01 }), base = Node.prototype.apply; dot.tracks = {}; dot.cyc = true; dot.apply = t => { const f = (t / this.duration * trips + i / n + (co.offset || 0)) % 1, pt = at(f); dot.x = pt.x; dot.y = pt.y; dot.tracks.o = [{ t: -1, dur: 0, from: 0, to: clamp(Math.min(f, 1 - f) * len / 16, 0, 1), e: 'linear' }]; return base.call(dot, t); }; } return nd; };
     nd.draw = (t, dur = .7) => nd.set('p', t, dur, 0, 1);
     /* send(t): a dot travels the path. o: {dur, from, to, color, label, back} */
     nd.send = (t, so = {}) => {
@@ -412,7 +412,7 @@ class Scene {
       const dur = so.dur || 1.1, f0 = so.from ?? (so.back ? 1 : 0), f1 = so.to ?? (so.back ? 0 : 1), pos = new Node(this, 0, 0, '', {}, { parent: dot.el, child: true });
       pos.set('f', t, dur, f0, f1); dot.set('o', t, .12, 0, 1, 'linear'); if (!so.stay) dot.set('o', t + dur - .1, .12, 1, 0, 'linear');
       const base = dot.apply.bind(dot); dot.apply = tt => { const pt = at(pos.val('f', tt, f0)); dot.x = pt.x; dot.y = pt.y; return base(tt); };
-      dot.end = t + dur; return dot;
+      Object.assign(dot, { end: t + dur, pos, start: t, on: nd }); return dot;
     };
     /* gate(f): barrier standing on the road at fraction f. .open(t) .close(t) */
     nd.gate = (f = .5, go = {}) => {
@@ -481,11 +481,33 @@ class Scene {
         if (Z.head && Math.min(r.r, Z.head.r) - Math.max(r.l, Z.head.l) > 2 && Math.min(r.b, Z.head.b) - Math.max(r.t, Z.head.t) > 2) out.push(`${n.tagOf ? 'label' : 'object'} ${name(n)} covers the title of zone "${Z.title}": keep the top 60px of a zone clear`);
         if (ox > 6 && oy > 6 && (r.l < Z.l - 2 || r.r > Z.r + 2 || r.t < Z.t - 2 || r.b > Z.b + 2)) out.push(`${n.tagOf ? 'label' : 'object'} ${name(n)} sits on the edge of zone "${Z.title}": ${n.tagOf ? 'shorten it, widen the zone, or move it with labelAt, labelDx or labelDy' : 'move it fully inside or outside'}`); }
     }
-    if (this.diagram) out.push(...this.balance(ns, zones));
+    if (this.diagram) out.push(...this.balance(ns, zones), ...this.seam(name), ...this.idle());
     const foot = this.nodes.find(n => n.footer);
     if (foot) { const top = foot.y + foot.full.y, low = Math.max(...this.nodes.filter(n => !n.chrome && !n.link && !n.child && (n.full.w || n.lifeline || n.zone)).map(n => n.lifeline ? n.lifeline.bottom : n.zone ? n.zone.b : n.y + n.full.y + n.full.h));
       if (low > top - 28 && low < top + 4) out.push(`the footer is only ${Math.max(0, Math.round(top - low))}px below the picture: set the height in size to about ${Math.ceil((this.H + 40 - (top - low)) / 10) * 10}`); }
     return [...new Set(out)];
+  }
+  /* A loop restarts at t = 0: anything not back where it started by the end jumps. */
+  seam(name) {
+    const out = [], L = this.duration, st = (n, t) => { const c = n.custom ? n.custom(t) : '', p = /^p([\d.]+)/.exec(c);
+      return { o: n.val('o', t, 1), dx: n.val('dx', t, 0), dy: n.val('dy', t, 0), s: n.val('s', t, 1), r: n.val('r', t, 0), p: n.pos ? n.pos.val('f', t, 0) : p ? +p[1] : 0 }; };
+    for (const n of this.nodes) { if (n.cyc) continue; const a = st(n, 0), b = st(n, L);
+      if (a.o < .02 && b.o < .02) continue; // hidden at both ends
+      if (Math.abs(a.o - b.o) < .05 && Math.hypot(a.dx - b.dx, a.dy - b.dy) < 2 && Math.abs(a.s - b.s) < .03 && Math.abs(a.r - b.r) < 2 && Math.abs(a.p - b.p) < .02) continue;
+      if (n.pos) { out.push(`a dot on link ${name(n.on.from)} -> ${name(n.on.to)} runs from ${n.start}s to ${+n.end.toFixed(2)}s, past the ${L}s loop, so it jumps when the GIF restarts: start it by ${+(L - (n.end - n.start) - .15).toFixed(2)}s, shorten dur, or set loop longer`); continue; }
+      const what = n.at ? `link ${name(n.from)} -> ${name(n.to)}` : n.tagOf ? `label ${name(n)}` : name(n);
+      out.push(`${what} looks different at the end of the loop than at the start, so it jumps when the GIF restarts: in a diagram use only pulse, send, cycle and sequence, and keep the last one inside the loop`); }
+    return [...new Set(out)];
+  }
+  /* The longest stretch with nothing moving, counted across the restart: a GIF that sits still looks frozen. */
+  idle() {
+    const L = this.duration, dt = .1, steps = Math.round(L / dt);
+    if (this.nodes.some(n => n.cyc)) return []; // constant traffic never stops
+    const busy = t => this.nodes.some(n => (n.pos && n.val('o', t, 0) > .02 && t >= n.start && t <= n.end) || Object.entries(n.tracks).some(([k, ks]) => k !== 'f' && ks.some(c => c.dur > 0 && t >= c.t && t < c.t + c.dur)));
+    const still = Array.from({ length: steps }, (_, i) => !busy(i * dt)); if (still.every(Boolean)) return [];
+    let best = 0, run = 0; for (let i = 0; i < 2 * steps; i++) { run = still[i % steps] ? run + 1 : 0; best = Math.max(best, Math.min(run, steps)); }
+    const gap = best * dt; if (gap <= Math.max(2.5, L * .3)) return [];
+    return [`nothing moves for ${gap.toFixed(1)}s of the ${L}s loop, so the GIF looks frozen: set loop to about ${Math.max(3, Math.ceil(L - gap + 1.2))}, or spread the motion across the loop`];
   }
   /* Empty halves: a zone whose contents use a small part of it, or a picture that sits off to one side. */
   balance(ns, zones) {

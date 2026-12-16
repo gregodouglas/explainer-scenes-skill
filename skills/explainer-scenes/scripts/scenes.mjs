@@ -158,7 +158,7 @@ try {
     const done = new Promise((ok, no) => ff.on('exit', c => c ? no(new Error('ffmpeg exited ' + c)) : ok()));
     for (let f = 0; f < n; f++) { await b.run(`show(${i},${f / fps})`); if (!ff.stdin.write(await b.shot('png', H, W))) await new Promise(r => ff.stdin.once('drain', r)); }
     ff.stdin.end(); await done; console.log(`${out} ${w}px wide, ${duration}s loop, ${(statSync(out).size / 1048576).toFixed(2)} MB, ${((Date.now() - t0) / 1000).toFixed(0)}s to render`);
-  } else if (cmd === 'sheet') { // a scene per row, five moments across
+  } else if (cmd === 'sheet') { // one picture: six moments in a 3x2 grid; several: a row each, five moments across
     await b.run(`sheet(${JSON.stringify(picks)})`); const h = await b.run('document.querySelector(".sheet").offsetHeight');
     writeFileSync(out, await b.shot('png', h)); console.log(`${out} (${picks.length} scenes)`);
   } else {
