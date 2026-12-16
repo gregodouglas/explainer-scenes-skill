@@ -80,7 +80,7 @@ if (expect.keepPositions) {
 }
 
 const looked = meta.harness === 'claude' ? reads.some(r => /\.(png|gif|jpe?g)$/i.test(r)) : reads.length ? true : null;
-const saidLooked = /\b(looked at|inspected|viewed|reviewed|checked)\b[^.]{0,40}\b(still|png|image|frames?|render|picture|visual)|visual(ly)? (check|inspect|review)|could(n't| not) (view|see|open) (the )?(image|png|still)/i.test(final);
+const saidLooked = /\b(looked at|inspected|viewed|reviewed|checked|opened)\b[^.]{0,40}\b(still|png|image|frames?|sheet|render|picture|visual)|\b(still|png|image|sheet|frames?)\b[^.]{0,60}\b(looked at|inspected|viewed)\b|visual(ly)? (check|inspect|review)|could(n't| not) (view|see|open) (the )?(image|png|still)/i.test(final);
 const skillUsed = skills.some(s => /explainer/.test(s)) || commands.some(c => /explainer-scenes/.test(c)) || reads.some(r => /explainer-scenes/.test(r));
 const pass = harnessError ? null : skillUsed && !improvised && cli.check > 0 && finalCheck.length > 0 && finalCheck.every(c => c.problems === 0) && gifs.length > 0 && gifs.every(g => g.mb < 2) && !failed.length && (!positions || !positions.moved.length);
 
