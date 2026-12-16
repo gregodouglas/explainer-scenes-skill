@@ -1,7 +1,7 @@
 # Handoff: explainer-scenes
 
 Development notes for whoever picks this up next, human or agent. `skills/explainer-scenes/SKILL.md` says how to use
-the skill; this file covers why it is the way it is, what has been tested, and what is left. Last updated 2026-12-15.
+the skill; this file covers why it is the way it is, what has been tested, and what is left. Last updated 2026-12-16.
 
 ## Goal
 
@@ -22,6 +22,8 @@ numbered steps, flowing arrows.
 | First GIF frame is the complete picture | Some mail apps show only that frame. |
 | Hard, faint shadows in diagrams | Soft blurs band and enlarge GIFs. |
 | Neutral defaults in the repo | A personal or company look belongs in the user's own theme, not the shipped defaults. |
+| Cold tests via subagents first | A Sonnet subagent from a subscription Claude Code session, given only a user-style prompt and an empty folder, costs nothing extra and found most fixes. Paid headless runs (`tests/cold/run.sh`) are for baselines. |
+| Fix the kit, not the diagram | When an agent or a still shows a problem, the change goes into `kit.js` or a `check` message so every later diagram gets it. |
 
 ## Tested
 
@@ -93,10 +95,18 @@ numbered steps, flowing arrows.
 
 ## Next
 
-1. **Baseline batch.** `tests/cold/run.sh claude` and `codex` (once it has credits) on all prompts; keep
-   `summary.md` as the baseline. Add an opencode harness to `run.sh`.
-2. **House theme.** The theme file works (`scenes-theme.json`, `--theme`, `SCENES_THEME`). Make the owner's own one
-   once they supply a logo SVG, accent colour and footer line; keep it outside this repo.
-3. **Grow the library from real use.** Add an icon or layout when a diagram needs it, not ahead of time.
+1. **Three-column comparison pattern.** Both comparison agents (REST vs GraphQL vs gRPC) built three side-by-side
+   panels from scratch; the only comparison example is a 2x2 grid. Add it as pattern 5 in
+   `assets/examples/diagrams.js` (solid zones about 350px wide, labels sized for narrow columns, call names under
+   each panel), mention it in SKILL.md step 2 and `references/diagrams.md`, then give one fresh Sonnet subagent the
+   same comparison prompt to confirm it gets used.
+2. **Colour presets.** The owner wants a few built-in light and dark colour schemes rather than a personal brand
+   theme. Build them on the theme file (`scenes-theme.json`, `--theme`, `SCENES_THEME`), e.g. a `preset` key or
+   named themes in `assets/themes/`. Dark needs `bg`, `card`, `ink`, `muted`, `line`, `soft` and the zone tints to
+   work together; check icons and shadows on dark. Show them in the README.
+3. **Public release.** The repo is private; making it public is the owner's decision.
+4. **Paid baselines.** `tests/cold/run.sh claude` and `codex` (Codex workspace was out of credits) when worth the
+   cost. Add an opencode harness to `run.sh`.
+5. **Grow the library from real use.** Add an icon or layout when a diagram needs it, not ahead of time.
 
 After changing `assets/` or `scripts/`, run `tests/run.sh` and look at a still from each example.
