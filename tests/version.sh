@@ -3,7 +3,7 @@
 # newest released heading in CHANGELOG.md. Pass a tag (v1.2.3) to also check it matches. Prints "version X.Y.Z".
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-plugin="$(node -p "require('$ROOT/.claude-plugin/plugin.json').version" | tr -d '\r')"
+plugin="$(node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).version))' < "$ROOT/.claude-plugin/plugin.json" | tr -d '\r')" # stdin: node on Windows can't open a Git Bash path
 skill="$(awk 'NR==1&&/^---/{f=1;next} f&&/^---/{exit} f&&/^[[:space:]]+version:/{gsub(/[" \r]/,"",$2);print $2}' "$ROOT/skills/explainer-scenes/SKILL.md")"
 log="$(grep -m1 -oE '^## \[[0-9]+\.[0-9]+\.[0-9]+\]' "$ROOT/CHANGELOG.md" | tr -d '#[] ')"
 bad=0
