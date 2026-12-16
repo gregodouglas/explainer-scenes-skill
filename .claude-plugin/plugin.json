@@ -1,10 +1,19 @@
 {
   "name": "explainer-scenes",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Animated technical diagrams as looping GIFs, plus PNG, SVG, HTML and narrated MP4: one small JS file per picture, with a layout checker.",
-  "author": { "name": "Gregory Douglas" },
+  "author": {
+    "name": "Gregory Douglas"
+  },
   "homepage": "https://github.com/gregodouglas/explainer-scenes-skill",
   "repository": "https://github.com/gregodouglas/explainer-scenes-skill",
   "license": "MIT",
-  "keywords": ["diagrams", "animation", "gif", "svg", "explainer", "agent-skill"]
+  "keywords": [
+    "diagrams",
+    "animation",
+    "gif",
+    "svg",
+    "explainer",
+    "agent-skill"
+  ]
 }

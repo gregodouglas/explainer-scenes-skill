@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
 ### Added
 
 - Message flows: `d.lanes(parties)` draws a lifeline under each party, and `msg`, `note` and `group` stack
