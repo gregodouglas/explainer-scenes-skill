@@ -59,6 +59,13 @@ jobs:
           node "$HOME\.claude\skills\explainer-scenes\scripts\scenes.mjs" doctor
           if ($LASTEXITCODE -ne 0) { exit 1 }
           node "$HOME\.agents\skills\explainer-scenes\scripts\scenes.mjs" --version
+      - name: The README's uninstall removes the junctions and leaves the clone
+        shell: pwsh
+        run: |
+          cmd /c rmdir "$HOME\.claude\skills\explainer-scenes"
+          cmd /c rmdir "$HOME\.agents\skills\explainer-scenes"
+          if ((Test-Path "$HOME\.claude\skills\explainer-scenes") -or (Test-Path "$HOME\.agents\skills\explainer-scenes")) { Write-Error 'junction still there'; exit 1 }
+          if (-not (Test-Path "skills\explainer-scenes\SKILL.md")) { Write-Error 'the clone lost its files'; exit 1 }
       - name: Keep the renders of a failed run
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

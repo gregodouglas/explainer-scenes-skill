@@ -12,6 +12,12 @@ All notable changes to this project are documented here. The format follows
   `/plugin install explainer-scenes --marketplace gregodouglas/explainer-scenes-skill`. Its version is kept in sync
   with the others by `tests/version.sh` and `release.sh`.
 
+### Changed
+
+- README: how to update and uninstall for each install method (the Windows uninstall is run in CI), PowerShell use,
+  what it costs (nothing: local, no network), typical GIF size and render time, a real `check` output, where narration
+  audio comes from, and which agents were tested. Repository layout and "What's inside" are merged.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added

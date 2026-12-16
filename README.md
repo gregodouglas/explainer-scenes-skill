@@ -6,7 +6,7 @@ for newsletters, docs and social posts, plus PNG, SVG, a self-contained HTML pla
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node 22+](https://img.shields.io/badge/node-22%2B-339933.svg)](skills/explainer-scenes/scripts)
 [![No npm install](https://img.shields.io/badge/dependencies-none-1f2937.svg)](skills/explainer-scenes)
-[![Tests](https://github.com/gregodouglas/explainer-scenes-skill/actions/workflows/test.yml/badge.svg)](.github/workflows/test.yml)
+[![Tests](https://github.com/gregodouglas/explainer-scenes-skill/actions/workflows/test.yml/badge.svg)](https://github.com/gregodouglas/explainer-scenes-skill/actions/workflows/test.yml)
 
 <p align="center">
   <img src="docs/img/how-it-works.gif" width="640" alt="How explainer-scenes works: you ask a coding agent, it writes diagram.js, check renders it in headless Chrome and returns a fix list, the agent looks at a still, then exports GIF, HTML, PNG and SVG">
@@ -14,21 +14,19 @@ for newsletters, docs and social posts, plus PNG, SVG, a self-contained HTML pla
   <sub>This diagram was made with the skill: <a href="docs/samples/how-it-works.js"><code>docs/samples/how-it-works.js</code></a>, 21 lines.</sub>
 </p>
 
-Works with any agent that can write files and run shell commands: Claude Code, Codex CLI, opencode, Devin CLI, the
-Deep Agents CLI, or an agent with no skill support at all. One folder, plain Markdown, one Node script.
+You don't run it yourself: you install it, then ask your coding agent for a diagram in plain words ([Use](#use)). It
+works with any agent that can write files and run shell commands: tested with Claude Code (Sonnet and Opus models)
+and Codex CLI; opencode, Devin CLI and the Deep Agents CLI read the same folder, and an agent with no skill support
+can follow `SKILL.md` directly. One folder, plain Markdown, one Node script. It runs entirely on your machine: no
+network, no API keys, no cost beyond your agent's own usage.
 
 ## Why
 
-Agents can describe an architecture well but draw it badly: hand-written SVG overlaps, arrows point at nothing, and
-the agent has no way to see that. Animated explainers (a dot walking the steps, traffic flowing between servers) are
-even further out of reach.
-
-This skill gives the agent a small kit and a closed loop. A diagram is one short JavaScript file built from ready-made
-components: boxes, icons, people, zones, numbered links, flowing arrows, and message flows (lifelines with numbered
-messages, for protocols and API calls) that lay themselves out. `check` renders it in headless Chrome and reports each
-problem with the fix to make. The agent fixes them, looks at a still, and exports.
-
-Every frame is a pure function of time, so the still, the GIF and the HTML player always match.
+Agents describe architectures well but draw them badly: hand-written SVG overlaps, arrows point at nothing, and the
+agent can't see it. This skill gives the agent ready-made components (boxes, icons, people, zones, numbered links,
+flowing arrows, message flows that lay themselves out) and a closed loop: `check` renders the diagram in headless
+Chrome and names each problem with the fix, the agent fixes them, looks at a still, and exports. Every frame is a
+function of time, so the still, the GIF and the HTML player always match.
 
 ## Gallery
 
@@ -54,8 +52,20 @@ And the five patterns that ship with the skill, in [`assets/examples/diagrams.js
 
 ## What `check` catches
 
-Each line `check` prints names the objects and says what to change, often with the number to use: *"make the box 320
-wide"*, *"set the height in size to about 1080"*, *"start it by 2.85s"*. It exits 1 and ends with a problem count.
+Each line `check` prints names the objects and says what to change, often with the number to use. It exits 1 and ends
+with a problem count. A first draft might get:
+
+```text
+1. Where does a *request* go? (4s):
+   box "API": "HTTP/2, protobuf" is 53px too wide even at the smallest text size: shorten it, or make the box 280 wide, or set a smaller iconSize
+   label 1 query @600,390 hides most of its link (29px of a 152px arrow shows): move the objects about 40px further apart, or shorten the label
+   a dot on link API HTTP/2, protobuf @400,390 -> Database primary @800,390 runs from 3.2s to 4.2s, past the 4s loop, so it jumps when the GIF restarts: start it by 2.85s, shorten dur, or set loop longer
+   nothing moves for 3.2s of the 4s loop, so the GIF looks frozen: set loop to about 3, or spread the motion across the loop
+   the footer is only 14px below the picture: set the height in size to about 630
+5 problems: fix each one and run check again (exit code 1)
+```
+
+It looks for:
 
 - **Layout**: overlaps, objects in the margin, text too wide for its box, labels and objects on a zone edge or over a
   zone title.
@@ -71,16 +81,6 @@ wide"*, *"set the height in size to about 1080"*, *"start it by 2.85s"*. It exit
 > `check` measures; it doesn't judge. A route can pass every check and still confuse a reader, so the workflow
 > always ends with the agent looking at a still, and its final message says whether it did.
 
-## What's inside
-
-- **`SKILL.md`**: the create-and-refine workflow and the rules (arrows are claims, the first frame stands alone, no
-  real hostnames).
-- **`scripts/scenes.mjs`**: one CLI. `new`, `check` (with `--json`), `still`, `sheet`, `gif`, `svg`, `html`, `mp4`,
-  `doctor`. Errors name the line in the diagram file.
-- **`assets/kit.js`, `assets/art.js`**: components, links, timeline and checks; 25 icons, 8 people, a gate.
-- **`assets/examples/`**: five diagram patterns, three narrated scenes, and a catalog of every asset.
-- **`references/`**: component API, diagram design rules, storyboarding for narrated video.
-
 ## Requirements
 
 | Need | For | Notes |
@@ -89,6 +89,8 @@ wide"*, *"set the height in size to about 1080"*, *"start it by 2.85s"*. It exit
 | Chrome, Chromium or Edge | everything but `new` and `html` | found automatically on macOS, Linux and Windows, or set `CHROME` |
 | ffmpeg | `gif`, `mp4` | set `FFMPEG` if it isn't on the PATH |
 
+A GIF takes 5 to 15 seconds to render; at 800px wide most come out between 0.4 and 0.9 MB (keep email GIFs under 2 MB).
+
 macOS: `brew install ffmpeg` plus any Chrome. Linux: `apt install ffmpeg chromium`. Windows: `winget install Gyan.FFmpeg`
 plus Chrome or the built-in Edge. Then run
 `node skills/explainer-scenes/scripts/scenes.mjs doctor` to see what was found.
@@ -96,16 +98,16 @@ plus Chrome or the built-in Edge. Then run
 > [!IMPORTANT]
 > **Sandboxed agents.** Rendering starts headless Chrome, which agent sandboxes often block. `doctor` launches the
 > browser for real and reports `BLOCKED` when that happens, and every render fails with a message telling the agent
-> to ask for escalation instead of improvising its own renderer.
+> to ask you for permission to run that command outside the sandbox, instead of improvising its own renderer.
 
 <details>
 <summary>Letting <code>scenes.mjs</code> run outside the sandbox, per agent</summary>
 
 | Agent | What to do |
 |---|---|
-| Codex CLI (macOS) | Chrome can't start in the `workspace-write` sandbox, even with `--no-sandbox`. Interactive: approve the escalation when asked. To skip the prompt, and for `codex exec` (which rejects approval requests), copy [`config-snippets/codex.rules`](config-snippets/codex.rules) to `~/.codex/rules/`; `install.sh` prints the line with your path. |
+| Codex CLI (macOS) | Chrome can't start in the `workspace-write` sandbox, even with `--no-sandbox`. Interactive: approve the escalation when asked. To skip the prompt, and for `codex exec` (which rejects approval requests), copy [`config-snippets/codex.rules`](config-snippets/codex.rules) to `~/.codex/rules/explainer-scenes.rules` and replace `SKILL_DIR` with the skill's path; `install.sh` prints the finished line. |
 | Claude Code | Works with the default permissions. If you enable its sandbox, exclude the `scenes.mjs` command from it or approve it. |
-| Others | Allow the command to run unsandboxed, or render it yourself: `node $S gif my-diagram.js`. |
+| Others | Allow the command to run unsandboxed, or render it yourself: `node <skill>/scripts/scenes.mjs gif my-diagram.js`. |
 
 </details>
 
@@ -136,10 +138,17 @@ cd explainer-scenes-skill
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
-`node <skill>/scripts/scenes.mjs --version` prints the version you have; [releases](../../releases) list what changed.
-
 **For a team repository**: copy `skills/explainer-scenes/` into the repository's `.agents/skills/` (or
-`.claude/skills/` for Claude Code) and commit it.
+`.claude/skills/` for Claude Code) and commit it. To update, copy it again from a newer release.
+
+**Version, update, uninstall.** `node <skill>/scripts/scenes.mjs --version` prints the version you have;
+[releases](https://github.com/gregodouglas/explainer-scenes-skill/releases) list what changed.
+
+| Installed with | Update | Uninstall |
+|---|---|---|
+| plugin | `/plugin update explainer-scenes` | `/plugin uninstall explainer-scenes` |
+| `install.sh` | `git pull` in the clone | `rm ~/.claude/skills/explainer-scenes ~/.agents/skills/explainer-scenes` (removes the links only), then delete the clone |
+| `install.ps1` | `git pull` in the clone | `cmd /c rmdir "$HOME\.claude\skills\explainer-scenes"` and the same for `.agents` (removes the junctions only), then delete the clone |
 
 <details>
 <summary>Where each agent looks for skills</summary>
@@ -181,9 +190,14 @@ node $S gif my-diagram.js -o my-diagram.gif --width 800
 node $S html my-diagram.js -o my-diagram.html     # offline player, sharp at any size
 ```
 
+In PowerShell, set it with `$S = "skills/explainer-scenes/scripts/scenes.mjs"`; the `node $S ...` lines are the same.
+
+Narrated 1920x1080 scenes export as MP4 with `node $S mp4 scenes.js --audio voice.mp3`. The voice track is yours
+(recorded, or from any text-to-speech tool); the skill times the scenes and writes the captions as an `.srt` file.
+
 ### Colour schemes
 
-Four built-in presets, two light and two dark, on top of the default. Pick one per run, or for a whole folder:
+Four built-in presets, two light and two dark, on top of the default look used everywhere else on this page. Pick one per run, or for a whole folder:
 
 ```bash
 node $S gif my-diagram.js --theme midnight        # one run
@@ -211,15 +225,16 @@ colours, logo and footer with no code. Start from a preset and change what you l
 ## How it's tested
 
 - **[`tests/run.sh`](tests/run.sh)**: every example and sample must pass `check`; every export runs; each error
-  message and check has a case with a deliberate mistake. Runs in CI on Ubuntu.
+  message and check has a case with a deliberate mistake. Runs in CI on Ubuntu and Windows.
 - **[`tests/cold/`](tests/cold)**: cold-test evals. A fresh agent gets a fixed prompt in an empty folder and is scored
   from its transcript and a re-run of `check`: real CLI or improvised renderer, check rounds, final check, GIF size,
   whether it looked at the still. Most fixes in the [changelog](CHANGELOG.md) came from watching these runs.
 
 ## Known limits
 
-- Links don't follow a node that moves. In a looping diagram, anything that enters, exits or moves jumps when the loop
-  restarts, so diagrams use pulses, dots and gates; `check` reports anything else.
+- An arrow doesn't follow a box that moves, and anything that enters, exits or moves would jump when the GIF restarts.
+  So looping diagrams keep objects in place and show activity with moving dots, pulses and gates; `check` reports
+  anything else.
 - MP4 export of several scenes needs them all the same size; otherwise export with `--scene N`.
 - Fonts (Plus Jakarta Sans, JetBrains Mono) are bundled Latin subsets.
 - Tested on macOS, and in CI on Linux and Windows (Git Bash for the tests, PowerShell for the installer).
@@ -228,10 +243,12 @@ colours, logo and footer with no code. Start from a preset and change what you l
 
 ```
 skills/explainer-scenes/   the skill: copy or link this folder
-  SKILL.md                 workflow and rules the agent follows
-  scripts/scenes.mjs       the CLI
-  assets/                  kit, artwork, player page, starter, examples, fonts
-  references/              detail loaded on demand
+  SKILL.md                 the create-and-refine workflow and rules the agent follows
+  scripts/scenes.mjs       the CLI: new, check (--json), still, sheet, gif, svg, html, mp4, doctor, --version
+  assets/kit.js, art.js    components, links, timeline and checks; 25 icons, 8 people, a road gate
+  assets/themes/           colour presets: paper, slate, midnight, graphite
+  assets/examples/         five diagram patterns, three narrated scenes, a catalog of every asset
+  references/              component API, diagram design rules, storyboarding (loaded on demand)
 docs/samples/              the README's diagrams, as source
 docs/img/                  the README's renders
 tests/run.sh               regression tests (examples, samples, exports, error messages, guards)
@@ -245,7 +262,8 @@ release.sh                 the only way to change the version: bump, changelog, 
 
 Fonts: [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans) and
 [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), both under the SIL Open Font License 1.1 (license files
-in [`assets/fonts/`](skills/explainer-scenes/assets/fonts/)). All artwork is original to this project.
+in [`assets/fonts/`](skills/explainer-scenes/assets/fonts/)). All artwork, icons, people and sample diagrams are original
+to this project and covered by its MIT license.
 
 ## License
 
