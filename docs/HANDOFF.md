@@ -41,11 +41,19 @@ numbered steps, flowing arrows.
   says what to do, SKILL.md says not to improvise a renderer, and `config-snippets/codex.rules` (checked with
   `codex execpolicy check`) lets Codex run `scenes.mjs` outside the sandbox.
 
+- Codex CLI reruns, 2026-12-15 ("…how a TLS 1.3 handshake works…"). Without the rule: `doctor` reported BLOCKED,
+  Codex quoted "Don't write a substitute renderer", made the HTML (which works in the sandbox) and left an export
+  script for the user. With `codex.rules` in `~/.codex/rules/`: every command ran through the real CLI, `doctor`
+  ok inside Codex (it unwraps `zsh -lc` when matching rules, though `codex execpolicy check` does not), one
+  `check` round fixed with the message's hint, GIFs 0.35 MB, done in 3 minutes. Both diagrams were correct against
+  RFC 8446. Gaps: Codex never opened its still (SKILL.md step 4 now says rendering is not looking, and the final
+  message must say whether it looked), and both runs hand-built lifelines because the kit has no sequence pattern.
+
 ## Not tested
 
 - Windows at all.
 - GIFs in real mail apps.
-- Codex end to end with `config-snippets/codex.rules` installed, and opencode.
+- opencode.
 
 ## Known limits
 
@@ -57,11 +65,12 @@ numbered steps, flowing arrows.
 
 ## Next
 
-1. **Codex with the rule installed.** Rerun the Codex cold test with `config-snippets/codex.rules` in
-   `~/.codex/rules/` and confirm it renders with the real CLI end to end. Then opencode.
-2. **Theme file.** Let a user keep their own logo, accent and footer in one file (for example `--theme my-theme.js` or
+1. **Sequence pattern.** Both TLS runs drew lifelines by hand. Add `s.lifeline` (or a pattern in `diagrams.js`)
+   for message flows between two to four parties, and make `check` see lifelines crossing zone titles.
+2. **opencode cold test.**
+3. **Theme file.** Let a user keep their own logo, accent and footer in one file (for example `--theme my-theme.js` or
    a `SCENES_THEME` variable) instead of repeating `Object.assign(Kit.theme, ...)` in every diagram.
-3. **Balance check.** Report a zone or panel whose contents fill less than about half of it.
-4. **Grow the library from real use.** Add an icon or layout when a diagram needs it, not ahead of time.
+4. **Balance check.** Report a zone or panel whose contents fill less than about half of it.
+5. **Grow the library from real use.** Add an icon or layout when a diagram needs it, not ahead of time.
 
 After changing `assets/` or `scripts/`, run `tests/run.sh` and look at a still from each example.
