@@ -51,8 +51,17 @@ Every frame is a pure function of time, so the still, the GIF and the HTML playe
 macOS: `brew install ffmpeg` plus any Chrome. Linux: `apt install ffmpeg chromium`. Run
 `node skills/explainer-scenes/scripts/scenes.mjs doctor` to see what was found.
 
-Sandboxed agents: Chrome needs to start a local process and open a loopback debugging port. If your harness sandbox
-blocks that, allow it for `scenes.mjs` or run the export outside the sandbox.
+### Sandboxed agents
+
+Rendering starts headless Chrome, which needs system services that agent sandboxes often block. `doctor` launches the
+browser for real and reports `BLOCKED` when that happens, and every render fails with a message telling the agent to
+ask for escalation instead of improvising. Allow `node .../scenes.mjs` to run outside the sandbox:
+
+| Agent | What to do |
+|---|---|
+| Codex CLI (macOS) | Chrome can't start in the `workspace-write` sandbox, even with `--no-sandbox`. Interactive: approve the escalation when asked. To skip the prompt, and for `codex exec` (which rejects approval requests), copy [`config-snippets/codex.rules`](config-snippets/codex.rules) to `~/.codex/rules/`; `install.sh` prints the line with your path. |
+| Claude Code | Works with the default permissions. If you enable its sandbox, exclude the `scenes.mjs` command from it or approve it. |
+| Others | Allow the command to run unsandboxed, or render it yourself: `node $S gif my-diagram.js`. |
 
 ## Install
 

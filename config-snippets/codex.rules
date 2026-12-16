@@ -1,0 +1,12 @@
+# Codex CLI: let scenes.mjs run outside the sandbox without a prompt. Chrome cannot start inside
+# Codex's macOS workspace-write sandbox, so check, still, gif, svg, sheet and mp4 need this.
+# Copy to ~/.codex/rules/explainer-scenes.rules and replace SKILL_DIR with the skill's absolute path
+# (install.sh prints the exact line). Verify with:
+#   codex execpolicy check --pretty --rules ~/.codex/rules/explainer-scenes.rules -- node SKILL_DIR/scripts/scenes.mjs check x.js
+prefix_rule(
+    pattern = ["node", "SKILL_DIR/scripts/scenes.mjs"],
+    decision = "allow",
+    justification = "explainer-scenes renders with headless Chrome, which the sandbox blocks",
+    match = ["node SKILL_DIR/scripts/scenes.mjs check diagram.js"],
+    not_match = ["node SKILL_DIR/scripts/other.mjs"],
+)

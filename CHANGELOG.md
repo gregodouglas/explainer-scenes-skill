@@ -14,7 +14,11 @@ First release.
 
 - `explainer-scenes` Agent Skill: looping animated diagrams (GIF, PNG, SVG, HTML) and narrated 1920x1080 scenes (MP4
   with SRT), from one plain JavaScript file per picture. No npm dependencies.
-- `scenes.mjs doctor` reports Node, browser and ffmpeg, and what to set when one is missing.
+- `scenes.mjs doctor` reports Node, browser and ffmpeg, and what to set when one is missing. It launches the browser
+  for real, so it reports `BLOCKED` inside a sandbox that stops Chrome.
+- A browser that exits before it is ready (an agent sandbox, usually) now gives the signal and tells the agent to ask
+  for escalation rather than build its own renderer. `config-snippets/codex.rules` lets Codex CLI run `scenes.mjs`
+  outside its sandbox; the README covers sandboxes per agent.
 - `check` reports links that double back through their own ends, links crossing a zone title, objects covering a zone
   title, and objects or labels sitting on a zone edge. Each message says what to change; margin messages say by how
   many pixels and which edge.

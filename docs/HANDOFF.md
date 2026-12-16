@@ -32,13 +32,20 @@ numbered steps, flowing arrows.
   crossing two zone titles, and an empty half. Fixed from that run: same-side bend routing, `bendAt`, four new checks,
   fix hints in check messages, `$S` defined, bend geometry and `sequence` timing documented, icon meanings, a layers
   example, `sheet` recommended for checking motion.
+- Codex CLI cold test, 2026-12-15 ("Make an animated diagram of how DNS resolution works, for our engineering
+  newsletter"). Codex found the skill on its own in `~/.agents/skills`, verified facts, and wrote a strong, correct
+  diagram that `check` passes. But Chrome cannot start in Codex's macOS `workspace-write` sandbox (SIGABRT, even
+  with `--no-sandbox`; denied mach-lookups for windowserver, launchservicesd and others). `doctor` wrongly said
+  ready, the error was empty, the approval request was auto-rejected in `codex exec`, and Codex built its own
+  renderer from a canvas library, with wrong font weights. Fixed: `doctor` launches the browser, the launch error
+  says what to do, SKILL.md says not to improvise a renderer, and `config-snippets/codex.rules` (checked with
+  `codex execpolicy check`) lets Codex run `scenes.mjs` outside the sandbox.
 
 ## Not tested
 
 - Windows at all.
 - GIFs in real mail apps.
-- A second cold test after the fixes above, ideally in a different harness (Codex CLI or opencode) and on a topic that
-  isn't an example.
+- Codex end to end with `config-snippets/codex.rules` installed, and opencode.
 
 ## Known limits
 
@@ -50,8 +57,8 @@ numbered steps, flowing arrows.
 
 ## Next
 
-1. **Second cold test** in another harness, same brief style ("diagram how X works"), on a new topic. Note where the
-   agent guesses or retries; fix the docs or kit there.
+1. **Codex with the rule installed.** Rerun the Codex cold test with `config-snippets/codex.rules` in
+   `~/.codex/rules/` and confirm it renders with the real CLI end to end. Then opencode.
 2. **Theme file.** Let a user keep their own logo, accent and footer in one file (for example `--theme my-theme.js` or
    a `SCENES_THEME` variable) instead of repeating `Object.assign(Kit.theme, ...)` in every diagram.
 3. **Balance check.** Report a zone or panel whose contents fill less than about half of it.

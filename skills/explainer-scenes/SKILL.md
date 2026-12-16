@@ -10,7 +10,9 @@ A diagram is one small JavaScript file. The kit supplies the artwork, arrows, lo
 
 Commands below use `$S` for the absolute path of `scripts/scenes.mjs` in this skill's folder: set `S=/path/to/explainer-scenes/scripts/scenes.mjs` once, or type the path. All commands print the output path and exit non-zero on failure; errors name the line in your file.
 
-First time on a machine, run `node $S doctor`. It says whether Node, a browser and ffmpeg were found, and what to set if not.
+First time on a machine, run `node $S doctor`. It starts the browser for real and says whether Node, a browser and ffmpeg work, and what to set if not.
+
+If `doctor` says BLOCKED, or a render says the browser could not start, your sandbox is stopping Chrome. Run `scenes.mjs` with permission to leave the sandbox (request escalation or approval for that command), or ask the user to run it or allow it. Don't write a substitute renderer: its fonts and measurements differ, so its stills and `check` results can't be trusted. `new` and `html` work inside a sandbox.
 
 ## Create
 

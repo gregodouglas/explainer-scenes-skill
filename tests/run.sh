@@ -64,6 +64,8 @@ expect "bad --scene"    1 "--scene must be 1 to 1"            -- node "$S" still
 expect "bad command"    2 "usage"                             -- node "$S" frobnicate "$OUT/overlap.js"
 expect "browser missing" 1 "CHROME=.* does not exist"         -- env CHROME=/nonexistent node "$S" still "$OUT/starter.js"
 expect "ffmpeg missing" 1 "needs ffmpeg"                      -- env FFMPEG=/nonexistent node "$S" gif "$OUT/starter.js"
+expect "browser blocked: doctor" 1 "BLOCKED"                    -- env CHROME=/usr/bin/false node "$S" doctor
+expect "browser blocked: render" 1 "could not start.*escalation" -- env CHROME=/usr/bin/false node "$S" still "$OUT/starter.js"
 
 echo "== skill folder"
 fm="$(awk 'NR==1&&/^---$/{f=1;next} f&&/^---$/{exit} f' "$SKILL/SKILL.md")"

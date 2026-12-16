@@ -27,14 +27,20 @@ function findChrome() {
     .flatMap(d => readdirSync(d).flatMap(v => ['chrome-linux/chrome', 'chrome-linux64/chrome', 'chrome-win/chrome.exe', 'chrome-win64/chrome.exe', 'chrome-mac/Chromium.app/Contents/MacOS/Chromium', 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing', 'chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'].map(f => join(d, v, f))));
   return ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/snap/bin/chromium', ...onPath, ...mac, ...winApps, ...cached].find(p => existsSync(p)) || null;
 }
+const BLOCKED = 'The browser was found but could not start. An agent sandbox usually causes this (on macOS, Codex\'s workspace-write sandbox always blocks Chrome). Run scenes.mjs outside the sandbox: request escalation or approval for this command, or ask the user to run it. Do not build a replacement renderer: fonts, measurements and check results would differ.';
+function browserStarts(chrome) { // a real launch: finding the binary is not enough inside a sandbox
+  const dir = mkdtempSync(join(tmpdir(), 'scenes-doctor-'));
+  try { return execFileSync(chrome, ['--headless=new', `--user-data-dir=${dir}`, '--disable-gpu', '--no-first-run', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), '--dump-dom', 'data:text/html,<p>scenes-ok</p>'], { stdio: 'pipe', timeout: 30000 }).toString().includes('scenes-ok'); }
+  catch { return false; } finally { try { rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); } catch {} }
+}
 const ffmpegVersion = () => { try { return execFileSync(FFMPEG, ['-version'], { stdio: 'pipe' }).toString().split('\n')[0]; } catch { return null; } };
 
 const [cmd, src, ...rest] = process.argv.slice(2);
 const opt = (k, d) => { const i = rest.indexOf(k); return i < 0 ? d : rest[i + 1]; };
 if (cmd === 'doctor') {
-  const chrome = findChrome(), ff = ffmpegVersion();
+  const found = findChrome(), runs = found && browserStarts(found), chrome = found && runs, ff = ffmpegVersion();
   console.log(`node    ${NODE_OK ? 'ok' : 'TOO OLD, need 22+'}  ${process.version}`);
-  console.log(`browser ${chrome ? 'ok      ' + chrome : env.CHROME ? 'MISSING  CHROME=' + env.CHROME + ' does not exist' : 'MISSING  install Chrome, Chromium or Edge, or set CHROME=/path/to/browser'}`);
+  console.log(`browser ${chrome ? 'ok      ' + found : found ? 'BLOCKED  ' + found + '\n        ' + BLOCKED : env.CHROME ? 'MISSING  CHROME=' + env.CHROME + ' does not exist' : 'MISSING  install Chrome, Chromium or Edge, or set CHROME=/path/to/browser'}`);
   console.log(`ffmpeg  ${ff ? 'ok      ' + ff : 'MISSING  needed for gif and mp4 only; install ffmpeg or set FFMPEG=/path/to/ffmpeg'}`);
   console.log(chrome && NODE_OK ? (ff ? 'ready: every command works' : 'ready for check, still, svg, html and sheet') : 'not ready: only new and html work');
   process.exit(chrome && NODE_OK ? 0 : 1);
@@ -81,7 +87,7 @@ async function open() {
   const flags = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--hide-scrollbars', '--window-size=1920,1080', '--force-device-scale-factor=1', '--disable-gpu', '--no-first-run'];
   if (process.getuid?.() === 0) flags.push('--no-sandbox'); // Chrome refuses to start as root otherwise
   const proc = spawn(chromePath, [...flags, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] }); procs.push(proc);
-  const ws = await new Promise((ok, no) => { let b = ''; proc.stderr.on('data', d => { b += d; const m = b.match(/ws:\/\/\S+/); if (m) ok(m[0]); }); proc.on('exit', () => no(new Error('Chrome failed to start: ' + b.slice(-400)))); });
+  const ws = await new Promise((ok, no) => { let b = ''; proc.stderr.on('data', d => { b += d; const m = b.match(/ws:\/\/\S+/); if (m) ok(m[0]); }); proc.on('exit', (code, sig) => no(new Error(`browser exited before it was ready (${sig || 'code ' + code}). ${b.trim() ? 'Its last output: ' + b.trim().slice(-300) + ' ' : ''}${BLOCKED} Run "scenes.mjs doctor" to confirm.`))); });
   const port = new URL(ws).port, tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page');
   const sock = new WebSocket(tab.webSocketDebuggerUrl); await new Promise(r => sock.onopen = r);
   let id = 0; const wait = new Map();
