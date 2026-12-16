@@ -36,7 +36,9 @@ function browserStarts(chrome) { // a real launch: finding the binary is not eno
 const ffmpegVersion = () => { try { return execFileSync(FFMPEG, ['-version'], { stdio: 'pipe' }).toString().split('\n')[0]; } catch { return null; } };
 
 const [cmd, src, ...rest] = process.argv.slice(2);
+for (let i = 0; i < rest.length; i++) if (rest[i] === '--out') rest[i] = '-o'; // a common guess
 const opt = (k, d) => { const i = rest.indexOf(k); return i < 0 ? d : rest[i + 1]; };
+const OPTS = ['-o', '--scene', '--t', '--fps', '--width', '--audio'], FLAGS = ['--json'];
 if (cmd === 'doctor') {
   const found = findChrome(), runs = found && browserStarts(found), chrome = found && runs, ff = ffmpegVersion();
   console.log(`node    ${NODE_OK ? 'ok' : 'TOO OLD, need 22+'}  ${process.version}`);
@@ -52,6 +54,10 @@ if (cmd === 'new' && src) {
   writeFileSync(src, readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'starter.js'))); console.log(src); process.exit(0);
 }
 if (!['gif', 'html', 'check', 'still', 'sheet', 'svg', 'mp4'].includes(cmd) || !src) { console.error(USAGE); process.exit(2); }
+for (let i = 0; i < rest.length; i++) { // a misspelt option would otherwise be ignored without a word
+  if (OPTS.includes(rest[i])) { if (rest[i + 1] == null) { console.error(`${rest[i]} needs a value`); process.exit(2); } i++; }
+  else if (!FLAGS.includes(rest[i])) { console.error(`unknown option "${rest[i]}". Options: ${[...OPTS, ...FLAGS].join(' ')}`); process.exit(2); }
+}
 if (!existsSync(src)) { console.error(`${src} not found`); process.exit(2); }
 try { execFileSync(process.execPath, ['--check', src], { stdio: 'pipe' }); } catch (e) { // syntax errors: file:line, the code, and the message
   const [where, ...more] = String(e.stderr).trim().split('\n\n'); console.error(where + '\n' + (more.find(b => /Error/.test(b)) || '').split('\n')[0]); process.exit(1);

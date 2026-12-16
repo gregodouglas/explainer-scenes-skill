@@ -34,4 +34,4 @@ Check facts before drawing. Arrow direction is a claim: draw who starts the exch
 - Zones: 30px or more around contents, and keep the top 60px free for the zone title. Stacked zones need 120px or more between them if a labelled link crosses the gap.
 - Put link labels in the gaps between objects and zones, not on an edge: move them with `labelAt`, a fraction of the link's length from its start.
 - A long link needs a clear path. Leave an empty gutter (80px or more) between columns and route it there with `bend` and `bendAt`, or move the two ends closer. Don't let it cross a zone's title.
-- Fill the canvas evenly. If one side of a zone or panel is empty, move objects in or narrow it; `check` can't see balance, so look.
+- Fill the canvas evenly. If one side of a zone is empty, move objects in or narrow it. `check` reports zones under half full or lopsided, and a picture off centre, with the size or shift to use.

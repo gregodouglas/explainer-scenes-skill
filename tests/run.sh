@@ -79,6 +79,19 @@ expect "lanes: object on lifeline"  1 'sits on the lifeline of "A"'          -- 
 
 printf "Kit.diagram({ title: 'x', size: [1200, 1200], loop: 3 }, d => { d.box(600, 300, 260, 100, { title: 'A' }); });\n" > "$OUT/tall.js"
 expect "empty canvas at bottom" 1 "empty canvas at the bottom: set the height" -- node "$S" check "$OUT/tall.js"
+cat > "$OUT/bal.js" <<'EOF2'
+Kit.diagram({ title: 'x', size: [1200, 900], loop: 3 }, d => {
+  d.zone(600, 500, 1000, 600, { title: 'wide' });
+  d.box(280, 420, 260, 120, { title: 'A' }); d.box(280, 640, 260, 120, { title: 'B' });
+});
+Kit.diagram({ title: 'x', size: [1200, 700], loop: 3 }, d => { d.box(200, 400, 260, 120, { title: 'A' }); d.box(560, 400, 260, 120, { title: 'B' }); });
+Kit.diagram({ title: 'x', size: [1200, 700], loop: 3 }, d => { d.zone(600, 450, 1000, 300, { title: 'empty' }); });
+EOF2
+expect "balance: zone half empty"  1 'zone "wide" is 1000px wide but its contents use 260px: narrow it to about 360' -- node "$S" check "$OUT/bal.js" --scene 1
+expect "balance: off centre"       1 "picture sits 220px left of centre.*shift everything right by about 220" -- node "$S" check "$OUT/bal.js" --scene 2
+expect "balance: empty zone"       1 'zone "empty" has nothing inside it'  -- node "$S" check "$OUT/bal.js" --scene 3
+expect "--out works like -o"       0 "bal-out\.png"                        -- node "$S" still "$OUT/bal.js" --scene 2 --out "$OUT/bal-out.png"
+expect "unknown option refused"    2 'unknown option "--output"'           -- node "$S" still "$OUT/bal.js" --output "$OUT/x.png"
 
 echo "== cold-test tooling"
 bash -n "$ROOT/tests/cold/run.sh" && ok "cold run.sh parses" || bad "cold run.sh parses"

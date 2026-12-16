@@ -129,6 +129,7 @@ class Scene {
       if (subtitle) put(m, 138, subtitle, { size: fit(subtitle, tw, 26, 500, theme.sans), weight: 500, fill: theme.muted });
       if (footer) put(m, ch - 34, footer, { size: 21, weight: 600, fill: theme.muted }).footer = true;
       if (theme.brand) new Node(this, cw - m - 84, 44, theme.brand, { x: 0, y: 0, w: 84, h: 84 }, { layer: 'top' });
+      for (const n of this.nodes) n.chrome = true; // title, subtitle, footer, logo: not part of the layout balance
       return;
     }
     if (title) {
@@ -220,7 +221,7 @@ class Scene {
         const a0 = Math.min(...mine), a1 = Math.max(...mine), pad = go.pad ?? 110, l = Math.max(60, a0 - pad), r = Math.min(sc.W - 60, a1 + pad); // only the parties it uses
         const h = y - top - gap + 22, cx = (l + r) / 2, w = r - l, inside = lefts.filter(v => v >= a0 && v <= a1);
         const mids = inside.slice(1).map((v, i) => [v - inside[i], (v + inside[i]) / 2]).sort((p, q) => q[0] - p[0]); // title in the widest gap
-        const z = sc.zone(cx, top + h / 2, w, h, { title, color: go.color, dashed: go.dashed, titleAt: go.titleAt ?? (mids[0] ? mids[0][1] : cx) }); y = top + h + gap; return z;
+        const z = sc.zone(cx, top + h / 2, w, h, { title, color: go.color, dashed: go.dashed, titleAt: go.titleAt ?? (mids[0] ? mids[0][1] : cx) }); z.lanesGroup = true; y = top + h + gap; return z;
       },
     };
     return L;
@@ -455,6 +456,30 @@ class Scene {
         if (Z.head && Math.min(r.r, Z.head.r) - Math.max(r.l, Z.head.l) > 2 && Math.min(r.b, Z.head.b) - Math.max(r.t, Z.head.t) > 2) out.push(`${n.tagOf ? 'label' : 'object'} ${name(n)} covers the title of zone "${Z.title}": keep the top 60px of a zone clear`);
         if (ox > 6 && oy > 6 && (r.l < Z.l - 2 || r.r > Z.r + 2 || r.t < Z.t - 2 || r.b > Z.b + 2)) out.push(`${n.tagOf ? 'label' : 'object'} ${name(n)} sits on the edge of zone "${Z.title}": ${n.tagOf ? 'move it into the gap with labelAt, labelDx or labelDy' : 'move it fully inside or outside'}`); }
     }
+    if (this.diagram) out.push(...this.balance(ns, zones));
+    return out;
+  }
+  /* Empty halves: a zone whose contents use a small part of it, or a picture that sits off to one side. */
+  balance(ns, zones) {
+    const out = [], R = n => ({ l: n.x + n.full.x, r: n.x + n.full.x + n.full.w, t: n.y + n.full.y, b: n.y + n.full.y + n.full.h });
+    const pts = l => Array.from({ length: 21 }, (_, i) => l.at(i / 20)), links = this.nodes.filter(n => n.at && n.from && n.from.x != null);
+    const extent = (rs, ps) => { const xs = [...rs.flatMap(r => [r.l, r.r]), ...ps.map(p => p.x)], ys = [...rs.flatMap(r => [r.t, r.b]), ...ps.map(p => p.y)]; return xs.length && { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) }; };
+    const r10 = v => Math.round(v / 10) * 10;
+    for (const z of zones) { if (z.lanesGroup) continue; const Z = z.zone, top = Z.head ? Z.head.b : Z.t, mid = r => (r.l + r.r) / 2 > Z.l && (r.l + r.r) / 2 < Z.r && (r.t + r.b) / 2 > Z.t && (r.t + r.b) / 2 < Z.b;
+      const inner = [...ns.map(R), ...zones.filter(o => o !== z).map(o => o.zone)].filter(r => mid(r) && !(r.l <= Z.l && r.r >= Z.r && r.t <= Z.t && r.b >= Z.b));
+      const lp = links.flatMap(pts).filter(p => p.x > Z.l && p.x < Z.r && p.y > top && p.y < Z.b), c = extent(inner, lp), title = `zone "${Z.title || 'untitled'}"`;
+      if (!c) { out.push(`${title} has nothing inside it: put its objects in it, or remove it`); continue; }
+      const w = Z.r - Z.l, h = Z.b - top, cw = c.r - c.l, ch = c.b - Math.max(c.t, top), left = c.l - Z.l, right = Z.r - c.r, below = Z.b - c.b;
+      const fitW = r10(cw + 100), fitH = r10(Z.b - Z.t - h + ch + 70);
+      if (cw < w * .5 && w - fitW > 160) out.push(`${title} is ${Math.round(w)}px wide but its contents use ${Math.round(cw)}px: narrow it to about ${fitW}, or spread its objects across it`);
+      else if (Math.abs(left - right) > 150) out.push(`${title}: its contents sit ${Math.round(Math.abs(left - right) / 2)}px ${left < right ? 'left' : 'right'} of its centre, leaving the ${left < right ? 'right' : 'left'} side empty: move them, or narrow the zone on that side`);
+      if (ch < h * .5 && Z.b - Z.t - fitH > 160) out.push(`${title} is ${Math.round(Z.b - Z.t)}px tall but its contents use ${Math.round(ch)}px: make it about ${fitH} tall, or spread its objects down it`);
+      else if (below > 180 && below > h * .3) out.push(`${title} has ${Math.round(below)}px of empty space at the bottom: make it about ${r10(Z.b - Z.t - below + 50)} tall`);
+    }
+    const c = extent([...ns.filter(n => !n.chrome).map(R), ...zones.map(z => z.zone)], links.flatMap(pts));
+    if (c) { const left = c.l, right = this.W - c.r;
+      if (Math.abs(left - right) > 120) out.push(`the picture sits ${Math.round(Math.abs(left - right) / 2)}px ${left < right ? 'left' : 'right'} of centre (${Math.round(left)}px free on the left, ${Math.round(right)}px on the right): shift everything ${left < right ? 'right' : 'left'} by about ${r10(Math.abs(left - right) / 2)}`);
+      else if (Math.min(left, right) > 200) out.push(`${Math.round(Math.min(left, right))}px of empty canvas at each side: spread the objects out, or set the width in size to about ${r10(c.r - c.l + 160)}`); }
     return out;
   }
 }

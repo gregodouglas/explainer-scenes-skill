@@ -67,7 +67,7 @@ numbered steps, flowing arrows.
 
 ## Known limits
 
-- `check` compares boxes. It can't judge balance (an empty half of a zone) or whether a route is confusing.
+- `check` compares boxes and measures empty space. It can't judge whether a route is confusing or a corner crowded.
 - Links don't follow a node that moves. In a diagram, anything that enters, exits or moves jumps when the loop restarts.
 - MP4 export needs every picture in the file to be the same size; otherwise use `--scene N`.
 - Fonts are Latin only.
@@ -79,7 +79,6 @@ numbered steps, flowing arrows.
    `summary.md` as the baseline. Add an opencode harness to `run.sh`.
 2. **Theme file.** Let a user keep their own logo, accent and footer in one file (for example `--theme my-theme.js` or
    a `SCENES_THEME` variable) instead of repeating `Object.assign(Kit.theme, ...)` in every diagram.
-3. **Balance check.** Report a zone or panel whose contents fill less than about half of it.
-4. **Grow the library from real use.** Add an icon or layout when a diagram needs it, not ahead of time.
+3. **Grow the library from real use.** Add an icon or layout when a diagram needs it, not ahead of time.
 
 After changing `assets/` or `scripts/`, run `tests/run.sh` and look at a still from each example.
