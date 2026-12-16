@@ -12,8 +12,8 @@ Kit.diagram({ title: 'What happens after *kubectl apply*?', subtitle: 'Controlle
   const ctrl = d.box(600, 680, 270, 130, { icon: 'clock', title: 'Controllers', sub: 'compare and fix' });
   const sched = d.box(975, 680, 280, 130, { icon: 'balancer', title: 'Scheduler', sub: 'finds a node' });
   const kubelet = d.box(255, 1060, 260, 130, { icon: 'chip', title: 'kubelet', sub: 'runs this node', color: C[1] });
-  const runtime = d.box(715, 1060, 250, 130, { icon: 'container', title: 'Runtime', sub: 'containerd', color: C[1] });
-  const pods = d.icon('box', 1058, 1045, { label: 'pods', size: 104 });
+  const runtime = d.box(705, 1060, 250, 130, { icon: 'container', title: 'Runtime', sub: 'containerd', color: C[1] });
+  const pods = d.icon('box', 1080, 1045, { label: 'pods', size: 104 });
   d.sequence([
     d.link(nia, api, { step: 1, label: 'YAML' }),
     d.link(api, etcd, { step: 2, label: 'save' }),

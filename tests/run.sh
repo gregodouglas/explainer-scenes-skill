@@ -156,7 +156,19 @@ Kit.diagram({ title: 'x', size: [1200, 700], loop: 10 }, d => {
 EOF2
 expect "idle: frozen GIF reported"     1 "nothing moves for .*s of the 10s loop.*set loop to about" -- node "$S" check "$OUT/idle.js"
 if node "$S" check "$OUT/idle.js" | grep -q "jumps when"; then bad "dim(0) is not a loop seam" "$(node "$S" check "$OUT/idle.js")"; else ok "dim(0) is not a loop seam"; fi
+cat > "$OUT/note.js" <<'EOF2'
+Kit.diagram({ title: 'x', size: [1200, 900], loop: 3 }, d => {
+  d.zone(600, 600, 1000, 400, { title: 'cluster', note: 'headless Chrome' });
+  const a = d.box(965, 250, 250, 110, { title: 'A' }), b = d.box(965, 650, 250, 110, { title: 'B' }), c = d.box(640, 650, 250, 110, { title: 'C' });
+  d.link(a, b, { step: 1, label: 'go' }); d.link(c, b, { step: 2, label: 'a very long label' });
+});
+EOF2
+expect "zone note crossed by a link"  1 'crosses the note of zone "cluster"' -- node "$S" check "$OUT/note.js"
+expect "label hides a short arrow"    1 "hides most of its link"            -- node "$S" check "$OUT/note.js"
 expect "unknown option refused"    2 'unknown option "--output"'           -- node "$S" still "$OUT/bal.js" --output "$OUT/x.png"
+
+echo "== README samples check clean"
+for f in "$ROOT"/docs/samples/*.js; do expect "sample $(basename "$f")" 0 "ok$" -- node "$S" check "$f"; done
 
 echo "== cold-test tooling"
 bash -n "$ROOT/tests/cold/run.sh" && ok "cold run.sh parses" || bad "cold run.sh parses"

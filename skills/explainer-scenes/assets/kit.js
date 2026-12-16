@@ -269,6 +269,8 @@ class Scene {
     z.zone = { l: L, t: T, r: L + w, b: T + h, title: o.title || '' };
     const tw = o.title ? measure(o.title, 23, 600, theme.mono) : 0;
     if (o.title) z.zone.head = solid ? { l: L, t: T, r: L + w, b: T + 58 } : o.titleAt != null || o.titleAlign === 'center' ? { l: (o.titleAt ?? x) - tw / 2 - 6, t: T + 14, r: (o.titleAt ?? x) + tw / 2 + 6, b: T + 52 } : { l: L + 18, t: T + 14, r: L + 30 + tw, b: T + 52 };
+    if (o.note && !solid) { const nw = measure(o.note, 20, 500, theme.mono); z.zone.notes = { l: L + w - 30 - nw, t: T + 14, r: L + w - 18, b: T + 52 }; }
+    z.zone.marks = [[z.zone.head, `the title of zone "${z.zone.title}"`], [z.zone.notes, `the note of zone "${z.zone.title}"`]].filter(m => m[0]);
     return z;
   }
   /* app window. body: {table:{cols,rows}} | {files:[[kind,name,note]], head} | {svg} ; sidebar:{title,items} */
@@ -456,7 +458,10 @@ class Scene {
         if (!n || !n.box || !n.box.w) continue; const r = absBox(n);
         for (let i = 4; i < 57; i++) if (inside(l.at(i / 60), r, -4)) { out.push(`link ${name(l.from)} -> ${name(l.to)} passes through ${name(n)}: change from/to, or set bendAt`); break; }
       }
-      for (const z of zones) if (z.zone.head) for (let i = 1; i < 60; i++) if (inside(l.at(i / 60), z.zone.head, 4)) { out.push(`link ${name(l.from)} -> ${name(l.to)} crosses the title of zone "${z.zone.title}": route it elsewhere (bendAt, from/to) or move the zone`); break; }
+      for (const z of zones) for (const [box, what] of z.zone.marks) for (let i = 1; i < 60; i++) if (inside(l.at(i / 60), box, 4)) { out.push(`link ${name(l.from)} -> ${name(l.to)} crosses ${what}: route it elsewhere (bendAt, from/to), move the zone, or set titleAt`); break; }
+      if (l.tag && !l.lane) { const N = 80, ps = Array.from({ length: N + 1 }, (_, i) => l.at(i / N)), T = l.tag, tb = { l: T.x + T.box.x, r: T.x + T.box.x + T.box.w, t: T.y + T.box.y, b: T.y + T.box.y + T.box.h };
+        let len = 0, hid = 0; for (let i = 1; i <= N; i++) { const s = Math.hypot(ps[i].x - ps[i - 1].x, ps[i].y - ps[i - 1].y); len += s; if (inside(ps[i], tb, 2)) hid += s; }
+        if (hid > 0 && len - hid < 50) out.push(`label ${name(T)} hides most of its link (${Math.round(len - hid)}px of a ${Math.round(len)}px arrow shows): move the objects about ${Math.ceil((60 - (len - hid)) / 10) * 10}px further apart, or shorten the label`); }
     }
     { // two links running along the same line read as one
       const ls = this.nodes.filter(n => n.at && !n.lane), N = 120, path = l => Array.from({ length: N + 1 }, (_, i) => l.at(i / N));
@@ -471,14 +476,14 @@ class Scene {
       }));
     }
     for (const ln of this.nodes.filter(n => n.lifeline)) { const { x, top, bottom, of } = ln.lifeline, owner = [...of.el.querySelectorAll('text')].map(e => e.textContent.trim()).filter(Boolean)[0] || 'party';
-      for (const z of zones) if (z.zone.head && x > z.zone.head.l && x < z.zone.head.r && top < z.zone.head.b && bottom > z.zone.head.t) out.push(`lifeline of "${owner}" crosses the title of zone "${z.zone.title}": use titleAt to put it between lifelines, or a shorter title`);
+      for (const z of zones) for (const [h, what] of z.zone.marks) if (x > h.l && x < h.r && top < h.b && bottom > h.t) out.push(`lifeline of "${owner}" crosses ${what}: use titleAt to put it between lifelines, or a shorter title`);
       for (const n of ns) { if (n === of || n.over === of || n.overLines?.has(of)) continue; const l = n.x + n.full.x, r = l + n.full.w, t = n.y + n.full.y, b = t + n.full.h;
         if (x > l + 4 && x < r - 4 && b > top && t < bottom) out.push(`object ${name(n)} sits on the lifeline of "${owner}": move it between the lifelines or narrow it`); }
     }
     for (const n of ns) { if (n.gateOf) continue; // anything half in, half out of a zone
       const r = { l: n.x + n.full.x, r: n.x + n.full.x + n.full.w, t: n.y + n.full.y, b: n.y + n.full.y + n.full.h };
       for (const z of zones) { const Z = z.zone, ox = Math.min(r.r, Z.r) - Math.max(r.l, Z.l), oy = Math.min(r.b, Z.b) - Math.max(r.t, Z.t);
-        if (Z.head && Math.min(r.r, Z.head.r) - Math.max(r.l, Z.head.l) > 2 && Math.min(r.b, Z.head.b) - Math.max(r.t, Z.head.t) > 2) out.push(`${n.tagOf ? 'label' : 'object'} ${name(n)} covers the title of zone "${Z.title}": keep the top 60px of a zone clear`);
+        for (const [h, what] of Z.marks) if (Math.min(r.r, h.r) - Math.max(r.l, h.l) > 2 && Math.min(r.b, h.b) - Math.max(r.t, h.t) > 2) out.push(`${n.tagOf ? 'label' : 'object'} ${name(n)} covers ${what}: keep the top 60px of a zone clear`);
         if (ox > 6 && oy > 6 && (r.l < Z.l - 2 || r.r > Z.r + 2 || r.t < Z.t - 2 || r.b > Z.b + 2)) out.push(`${n.tagOf ? 'label' : 'object'} ${name(n)} sits on the edge of zone "${Z.title}": ${n.tagOf ? 'shorten it, widen the zone, or move it with labelAt, labelDx or labelDy' : 'move it fully inside or outside'}`); }
     }
     if (this.diagram) out.push(...this.balance(ns, zones), ...this.seam(name), ...this.idle());

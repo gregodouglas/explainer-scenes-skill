@@ -27,6 +27,10 @@ All notable changes to this project are documented here. The format follows
   crowded against the picture; and a box whose text is too wide names the line and the box width that fits.
 - `check` reports what would jump when a diagram's loop restarts (anything not back to its first-frame state, a dot
   still moving at the end, with the time to start it by) and a loop where nothing moves for a long stretch.
+- `check` protects a zone's note like its title, and reports a label that hides most of a short arrow (with how
+  far to move the objects apart). Found by drawing the README's hero with the skill.
+- README: an animated hero of how the skill works, drawn with the skill; a gallery of diagrams fresh agents made from
+  one-line prompts, with their source and prompts in `docs/samples/`; GitHub alerts and collapsible sections.
 - `dim(0)` dims from the first frame instead of fading in after the restart, which flashed once per loop.
 - `sheet` of one picture shows six moments in a 3x2 grid, each labelled with its time, at twice the size.
 - `labelSide: 'left' | 'right'` puts a link's step badge on the line and the words to one side. Shifted straight

@@ -6,39 +6,77 @@ for newsletters, docs and social posts, plus PNG, SVG, a self-contained HTML pla
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node 22+](https://img.shields.io/badge/node-22%2B-339933.svg)](skills/explainer-scenes/scripts)
 [![No npm install](https://img.shields.io/badge/dependencies-none-1f2937.svg)](skills/explainer-scenes)
+[![Tests](https://github.com/gregodouglas/explainer-scenes-skill/actions/workflows/test.yml/badge.svg)](.github/workflows/test.yml)
+
+<p align="center">
+  <img src="docs/img/how-it-works.gif" width="640" alt="How explainer-scenes works: you ask a coding agent, it writes diagram.js, check renders it in headless Chrome and returns a fix list, the agent looks at a still, then exports GIF, HTML, PNG and SVG">
+  <br>
+  <sub>This diagram was made with the skill: <a href="docs/samples/how-it-works.js"><code>docs/samples/how-it-works.js</code></a>, 21 lines.</sub>
+</p>
 
 Works with any agent that can write files and run shell commands: Claude Code, Codex CLI, opencode, Devin CLI, the
 Deep Agents CLI, or an agent with no skill support at all. One folder, plain Markdown, one Node script.
 
-| Numbered flow | Comparison panels |
-|---|---|
-| ![kubectl apply, seven steps, a dot walking each step](docs/img/kubectl-apply.gif) | ![Four load-balancing strategies in four panels](docs/img/load-balancing.gif) |
-
-*Both are 800px GIFs straight from [`assets/examples/diagrams.js`](skills/explainer-scenes/assets/examples/diagrams.js).*
-
 ## Why
 
 Agents can describe an architecture well but draw it badly: hand-written SVG overlaps, arrows point at nothing, and
-there is no way for the agent to see that. Animated explainers (a dot walking the steps, traffic flowing between
-servers) are even further out of reach.
+the agent has no way to see that. Animated explainers (a dot walking the steps, traffic flowing between servers) are
+even further out of reach.
 
 This skill gives the agent a small kit and a closed loop. A diagram is one short JavaScript file built from ready-made
 components: boxes, icons, people, zones, numbered links, flowing arrows, and message flows (lifelines with numbered
-messages, for protocols and API calls) that lay themselves out. A checker renders it in headless Chrome and
-reports, with the fix to make, every overlap, link that runs behind an object or crosses a zone title, label sitting on
-an edge, and line of text too wide for its box. The agent fixes those, looks at a still, and exports.
+messages, for protocols and API calls) that lay themselves out. `check` renders it in headless Chrome and reports each
+problem with the fix to make. The agent fixes them, looks at a still, and exports.
 
-Every frame is a pure function of time, so the still, the GIF and the HTML player always match, and loops are seamless.
+Every frame is a pure function of time, so the still, the GIF and the HTML player always match.
+
+## Gallery
+
+These were made by fresh agents (Claude Sonnet) from a one-line prompt each, with no other help. The source of each
+is in [`docs/samples/`](docs/samples), with the prompt in its first lines.
+
+| Message flow | Comparison |
+|---|---|
+| ![Webhook retries: a sender posts to a receiver, gets a 500 and a 503, waits 1 then 5 minutes, and the third try gets 200 OK](docs/img/webhook-retries.gif) | ![REST, GraphQL and gRPC side by side: two round trips, one round trip, and two calls on one connection](docs/img/rest-graphql-grpc.gif) |
+| *"...how webhook delivery with retries works"* | *"...comparing REST, GraphQL and gRPC side by side"* |
+| ![A CDN cache hit served from the edge, and a cache miss fetched from the origin](docs/img/cdn-hit-miss.gif) | ![An order flowing from shopper to API to queue to warehouse](docs/img/place-an-order.gif) |
+| *"...how a CDN serves a web page, both a cache hit and a cache miss"* | *Refine: "step 3 should go to the queue, not the database"* |
+
+And the four patterns that ship with the skill, in [`assets/examples/diagrams.js`](skills/explainer-scenes/assets/examples/diagrams.js):
+
+| Numbered flow | Comparison panels |
+|---|---|
+| ![kubectl apply, seven steps, a dot walking each step](docs/img/kubectl-apply.gif) | ![Four load-balancing strategies in four panels](docs/img/load-balancing.gif) |
+| **Layers** | **Message flow** |
+| ![A container's app and files above, the runtime, and the shared Linux kernel below](docs/img/layers.png) | ![OAuth sign-in between browser, app and auth server in eight numbered messages](docs/img/message-flow.png) |
+
+## What `check` catches
+
+Each line `check` prints names the objects and says what to change, often with the number to use: *"make the box 320
+wide"*, *"set the height in size to about 1080"*, *"start it by 2.85s"*. It exits 1 and ends with a problem count.
+
+- **Layout**: overlaps, objects in the margin, text too wide for its box, labels and objects on a zone edge or over a
+  zone title.
+- **Arrows**: links running behind objects, doubling back through their own ends, crossing a zone title, two links
+  merging into one line, and labels that hide most of a short arrow.
+- **Message flows**: labels too wide for the gap between lifelines, lifelines crossing a title, objects on a lifeline.
+- **Space**: a zone mostly empty or lopsided, a picture off centre, spare canvas at the bottom, a footer crowding the
+  picture.
+- **Motion**: anything that would jump when the GIF loops back to the start, a dot still moving at the end of the
+  loop, and long stretches where nothing moves.
+
+> [!NOTE]
+> `check` measures; it doesn't judge. A route can pass every check and still confuse a reader, so the workflow
+> always ends with the agent looking at a still, and its final message says whether it did.
 
 ## What's inside
 
-- **`SKILL.md`**: the create-and-refine workflow and the rules (arrows are claims, first frame stands alone, no real
-  hostnames).
+- **`SKILL.md`**: the create-and-refine workflow and the rules (arrows are claims, the first frame stands alone, no
+  real hostnames).
 - **`scripts/scenes.mjs`**: one CLI. `new`, `check` (with `--json`), `still`, `sheet`, `gif`, `svg`, `html`, `mp4`,
-  `doctor`. Exits non-zero on failure; errors name the line in the diagram file.
-- **`assets/kit.js`, `assets/art.js`**: components, links, timeline, layout check; 25 icons, 8 people, a gate.
-- **`assets/examples/`**: four diagram patterns (numbered flow, comparison panels, layers, message flow), three
-  narrated scenes, and a catalog of every asset.
+  `doctor`. Errors name the line in the diagram file.
+- **`assets/kit.js`, `assets/art.js`**: components, links, timeline and checks; 25 icons, 8 people, a gate.
+- **`assets/examples/`**: four diagram patterns, three narrated scenes, and a catalog of every asset.
 - **`references/`**: component API, diagram design rules, storyboarding for narrated video.
 
 ## Requirements
@@ -49,20 +87,24 @@ Every frame is a pure function of time, so the still, the GIF and the HTML playe
 | Chrome, Chromium or Edge | everything but `new` and `html` | found automatically on macOS, Linux and Windows, or set `CHROME` |
 | ffmpeg | `gif`, `mp4` | set `FFMPEG` if it isn't on the PATH |
 
-macOS: `brew install ffmpeg` plus any Chrome. Linux: `apt install ffmpeg chromium`. Run
+macOS: `brew install ffmpeg` plus any Chrome. Linux: `apt install ffmpeg chromium`. Then run
 `node skills/explainer-scenes/scripts/scenes.mjs doctor` to see what was found.
 
-### Sandboxed agents
+> [!IMPORTANT]
+> **Sandboxed agents.** Rendering starts headless Chrome, which agent sandboxes often block. `doctor` launches the
+> browser for real and reports `BLOCKED` when that happens, and every render fails with a message telling the agent
+> to ask for escalation instead of improvising its own renderer.
 
-Rendering starts headless Chrome, which needs system services that agent sandboxes often block. `doctor` launches the
-browser for real and reports `BLOCKED` when that happens, and every render fails with a message telling the agent to
-ask for escalation instead of improvising. Allow `node .../scenes.mjs` to run outside the sandbox:
+<details>
+<summary>Letting <code>scenes.mjs</code> run outside the sandbox, per agent</summary>
 
 | Agent | What to do |
 |---|---|
 | Codex CLI (macOS) | Chrome can't start in the `workspace-write` sandbox, even with `--no-sandbox`. Interactive: approve the escalation when asked. To skip the prompt, and for `codex exec` (which rejects approval requests), copy [`config-snippets/codex.rules`](config-snippets/codex.rules) to `~/.codex/rules/`; `install.sh` prints the line with your path. |
 | Claude Code | Works with the default permissions. If you enable its sandbox, exclude the `scenes.mjs` command from it or approve it. |
 | Others | Allow the command to run unsandboxed, or render it yourself: `node $S gif my-diagram.js`. |
+
+</details>
 
 ## Install
 
@@ -77,6 +119,9 @@ cd explainer-scenes-skill
 **For a team repository**: copy `skills/explainer-scenes/` into the repository's `.agents/skills/` (or
 `.claude/skills/` for Claude Code) and commit it.
 
+<details>
+<summary>Where each agent looks for skills</summary>
+
 | Agent | User-level | Project-level |
 |---|---|---|
 | Claude Code | `~/.claude/skills/` | `.claude/skills/` |
@@ -85,10 +130,12 @@ cd explainer-scenes-skill
 | Devin CLI | `~/.agents/skills/` | `.agents/skills/` |
 | Deep Agents CLI | `~/.agents/skills/` | `.agents/skills/` |
 
-**Agents without skill support**: put the folder anywhere in the repository and add one line to that project's agent
-instructions file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, ...):
+</details>
 
-> For technical diagrams, animated or still, follow `path/to/explainer-scenes/SKILL.md`.
+> [!TIP]
+> **Agents without skill support**: put the folder anywhere in the repository and add one line to that project's
+> agent instructions file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules`, ...):
+> *For technical diagrams, animated or still, follow `path/to/explainer-scenes/SKILL.md`.*
 
 ## Use
 
@@ -100,27 +147,39 @@ Ask in plain words:
 >
 > In `docs/diagrams/deploy.js`, step 3 should go to the queue, not the database.
 
-By hand:
+Or by hand:
 
 ```sh
 S=skills/explainer-scenes/scripts/scenes.mjs
 node $S new my-diagram.js                         # small working starter
 node $S check my-diagram.js                       # fix every line it prints
 node $S still my-diagram.js -o look.png           # look at it
+node $S sheet my-diagram.js -o motion.png         # six moments of the loop, with times
 node $S gif my-diagram.js -o my-diagram.gif --width 800
 node $S html my-diagram.js -o my-diagram.html     # offline player, sharp at any size
 ```
 
-| Layers | Message flow |
-|---|---|
-| ![Layers pattern: a container's app and files above, the runtime, and the shared Linux kernel below](docs/img/layers.png) | ![Message flow: OAuth sign-in between browser, app and auth server in eight numbered messages](docs/img/message-flow.png) |
+### House style
+
+Put a `scenes-theme.json` beside your diagrams (or pass `--theme`, or set `SCENES_THEME`) and every diagram gets your
+colours, logo and footer with no code:
+
+```json
+{ "accent": "#0E7490", "logo": "logo.svg", "footer": "example.com · engineering newsletter" }
+```
+
+## How it's tested
+
+- **[`tests/run.sh`](tests/run.sh)**: every example and sample must pass `check`; every export runs; each error
+  message and check has a case with a deliberate mistake. Runs in CI on Ubuntu.
+- **[`tests/cold/`](tests/cold)**: cold-test evals. A fresh agent gets a fixed prompt in an empty folder and is scored
+  from its transcript and a re-run of `check`: real CLI or improvised renderer, check rounds, final check, GIF size,
+  whether it looked at the still. Most fixes in the [changelog](CHANGELOG.md) came from watching these runs.
 
 ## Known limits
 
-- `check` compares boxes. It can't judge visual balance or a confusing route, so the workflow always ends with a look
-  at a still.
 - Links don't follow a node that moves. In a looping diagram, anything that enters, exits or moves jumps when the loop
-  restarts, so diagrams use only pulses, dots and gates.
+  restarts, so diagrams use pulses, dots and gates; `check` reports anything else.
 - MP4 export of several scenes needs them all the same size; otherwise export with `--scene N`.
 - Fonts (Plus Jakarta Sans, JetBrains Mono) are bundled Latin subsets.
 - Tested on macOS and Linux. Windows paths are handled but not tested.
@@ -133,9 +192,10 @@ skills/explainer-scenes/   the skill: copy or link this folder
   scripts/scenes.mjs       the CLI
   assets/                  kit, artwork, player page, starter, examples, fonts
   references/              detail loaded on demand
-tests/run.sh               regression tests (examples, exports, error messages, guards)
+docs/samples/              the README's diagrams, as source
+docs/img/                  the README's renders
+tests/run.sh               regression tests (examples, samples, exports, error messages, guards)
 tests/cold/                cold-test evals: fresh agents on fixed prompts, scored
-docs/                      README images and development notes
 install.sh                 user-level install (symlinks plus doctor)
 ```
 
