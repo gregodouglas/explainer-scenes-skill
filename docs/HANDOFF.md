@@ -1,0 +1,60 @@
+# Handoff: explainer-scenes
+
+Development notes for whoever picks this up next, human or agent. `skills/explainer-scenes/SKILL.md` says how to use
+the skill; this file covers why it is the way it is, what has been tested, and what is left. Last updated 2026-12-15.
+
+## Goal
+
+An agent, in any harness, creates and refines animated technical diagrams in the style of the looping explainers in
+popular engineering newsletters. Not video first. The look: white stage, clean app windows, shaded icons, people,
+numbered steps, flowing arrows.
+
+## Decisions
+
+| Decision | Reason |
+|---|---|
+| Looping diagrams first, narrated scenes second | `Kit.scene` and MP4 work but are secondary. |
+| Plain JS and SVG, not Remotion | No npm install, and the same source gives GIF, PNG, SVG, HTML and MP4. |
+| Every frame is a function of time `t` | Stills, GIF and player always match, and loops are exact. |
+| One `.js` file per diagram is the source | Refining is a small edit and a re-export. |
+| Harness-neutral | Markdown plus one CLI, with `check --json`, `doctor` and non-zero exit codes. No tool names from one harness in the skill docs (tested). |
+| Original artwork and own palette | Match the clarity of the inspirations, not their characters, layouts, names or logos. Product logos come in as supplied SVG. |
+| First GIF frame is the complete picture | Some mail apps show only that frame. |
+| Hard, faint shadows in diagrams | Soft blurs band and enlarge GIFs. |
+| Neutral defaults in the repo | A personal or company look belongs in the user's own theme, not the shipped defaults. |
+
+## Tested
+
+- macOS (Node 24, Chrome, ffmpeg 9.1): every command, all examples, `tests/run.sh` 47/47.
+- Linux (Node 22, Chrome, ffmpeg): original development; CI runs `tests/run.sh` on Ubuntu 24.04.
+- Cold test, 2026-12-15: a fresh mid-tier agent given only the skill and "diagram how Harvester, RKE2 and Rancher fit
+  together". It finished with `check` clean, but the picture had a link doubling back through its target, a link
+  crossing two zone titles, and an empty half. Fixed from that run: same-side bend routing, `bendAt`, four new checks,
+  fix hints in check messages, `$S` defined, bend geometry and `sequence` timing documented, icon meanings, a layers
+  example, `sheet` recommended for checking motion.
+
+## Not tested
+
+- Windows at all.
+- GIFs in real mail apps.
+- A second cold test after the fixes above, ideally in a different harness (Codex CLI or opencode) and on a topic that
+  isn't an example.
+
+## Known limits
+
+- `check` compares boxes. It can't judge balance (an empty half of a zone) or whether a route is confusing.
+- Links don't follow a node that moves. In a diagram, anything that enters, exits or moves jumps when the loop restarts.
+- MP4 export needs every picture in the file to be the same size; otherwise use `--scene N`.
+- Fonts are Latin only.
+- Mapping of errors to `file:line` relies on Chrome's stack format.
+
+## Next
+
+1. **Second cold test** in another harness, same brief style ("diagram how X works"), on a new topic. Note where the
+   agent guesses or retries; fix the docs or kit there.
+2. **Theme file.** Let a user keep their own logo, accent and footer in one file (for example `--theme my-theme.js` or
+   a `SCENES_THEME` variable) instead of repeating `Object.assign(Kit.theme, ...)` in every diagram.
+3. **Balance check.** Report a zone or panel whose contents fill less than about half of it.
+4. **Grow the library from real use.** Add an icon or layout when a diagram needs it, not ahead of time.
+
+After changing `assets/` or `scripts/`, run `tests/run.sh` and look at a still from each example.

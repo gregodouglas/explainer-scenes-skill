@@ -1,0 +1,418 @@
+/* Explainer kit: SVG components on a 1920x1080 stage, driven by a seekable timeline.
+   Every frame is a pure function of t, so the player, stills and MP4 always match. */
+(() => {
+const NS = 'http://www.w3.org/2000/svg';
+const W = 1920, H = 1080;
+
+const theme = {
+  bg: '#FCFCFD', ink: '#111827', muted: '#5B6475', line: '#D5DAE3', card: '#FFFFFF', soft: '#F3F5F9',
+  accent: '#E0532F', road: '#CBD3E0', navy: '#172036',
+  ok: '#15803D', okBg: '#DCFCE7', warn: '#A16207', warnBg: '#FEF3C7', bad: '#B91C1C', badBg: '#FEE2E2', info: '#1D4ED8', infoBg: '#DBEAFE',
+  chapters: ['#2563EB', '#0F8A7E', '#D9602B', '#7C3AED', '#BE185D', '#4D7C0F', '#0369A1', '#B45309', '#4338CA', '#15803D'],
+  sans: "'Plus Jakarta Sans Variable','Plus Jakarta Sans',Inter,system-ui,sans-serif",
+  mono: "'JetBrains Mono Variable','JetBrains Mono',Menlo,Consolas,monospace",
+  brand: null, // SVG string drawn in an 84x84 box, top right
+};
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ctx = document.createElement('canvas').getContext('2d');
+const measure = (str, size, weight = 500, font = theme.sans) => { ctx.font = `${weight} ${size}px ${font}`; return ctx.measureText(str).width; };
+
+const ease = {
+  linear: p => p,
+  out: p => 1 - Math.pow(1 - p, 3),
+  inOut: p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2,
+  back: p => 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2),
+};
+
+/* ---------- markup helpers ---------- */
+const text = (x, y, str, o = {}) =>
+  `<text x="${x}" y="${y}" font-family="${o.mono ? theme.mono : theme.sans}" font-size="${o.size || 24}" font-weight="${o.weight || 500}" fill="${o.fill || theme.ink}" text-anchor="${o.anchor || 'start'}" xml:space="preserve"${o.spacing ? ` letter-spacing="${o.spacing}"` : ''}>${o.raw ? str : esc(str)}</text>`;
+const rect = (x, y, w, h, r = 0, fill = theme.card, stroke = '', sw = 2, extra = '') =>
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}"${stroke ? ` stroke="${stroke}" stroke-width="${sw}"` : ''} ${extra}/>`;
+const card = (w, h, r = 18, fill = theme.card, stroke = theme.line) => rect(-w / 2, -h / 2, w, h, r, fill, stroke, 2, 'filter="url(#shadow)"');
+const topBar = (w, h, barH, r, fill) => `<path d="M${-w / 2} ${-h / 2 + barH}v${-(barH - r)}a${r} ${r} 0 0 1 ${r} ${-r}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${barH - r}z" fill="${fill}"/>`;
+const tones = { ok: ['ok', 'okBg'], warn: ['warn', 'warnBg'], bad: ['bad', 'badBg'], info: ['info', 'infoBg'], plain: ['muted', 'soft'] };
+const pillSvg = (x, y, label, tone = 'ok', size = 20) => { // x = left edge, y = centre
+  const [fg, bg] = tones[tone] || tones.plain, w = measure(label, size, 700) + size * 1.4;
+  return { w, svg: rect(x, y - size * .85, w, size * 1.7, size * .85, theme[bg]) + text(x + w / 2, y + size * .35, label, { size, weight: 700, fill: theme[fg], anchor: 'middle' }) };
+};
+const fit = (str, max, size, weight, font) => { // shrink, never below 18px
+  while (size > 18 && measure(str, size, weight, font) > max) size--;
+  return size;
+};
+
+const KW = /^(public|private|class|return|const|let|var|function|import|from|export|if|else|for|while|def|async|await|new|resource|variable|module|FROM|RUN|COPY|CMD|EXPOSE|WORKDIR|ENV|SELECT|WHERE|INSERT|INTO|CREATE|TABLE|true|false|null|None|func|package|type|struct)$/;
+const highlight = line => {
+  const span = (c, s) => `<tspan fill="${c}">${esc(s)}</tspan>`;
+  const yml = line.match(/^(\s*(?:- )?)([\w./-]+)(:)(\s.*|)$/);
+  const toks = s => s.replace(/("[^"]*"|'[^']*')|((?:#|\/\/)\s.*$)|(@?[A-Za-z_]\w*)|(\d+(?:\.\d+)*)|([\s\S])/g, (m, str, com, word, num) =>
+    str ? span('#0F766E', m) : com ? span('#8A93A5', m) : num ? span('#B45309', m) : word ? (KW.test(m) ? span('#A21CAF', m) : m[0] === '@' ? span('#B45309', m) : /^[A-Z]/.test(m) ? span('#0369A1', m) : esc(m)) : esc(m));
+  return yml ? esc(yml[1]) + span('#4338CA', yml[2]) + ':' + (yml[4] ? span('#0F766E', yml[4]) : '') : toks(line);
+};
+
+/* ---------- node ---------- */
+class Node {
+  constructor(scene, x, y, svg, box, opts = {}) {
+    Object.assign(this, { scene, x, y, tracks: {}, kids: {}, ox: 0, oy: 0 }, opts);
+    this.box = box;                     // {x,y,w,h} relative to centre: what roads attach to
+    this.full = opts.full || box;       // including labels: what the layout check uses
+    this.el = document.createElementNS(NS, 'g');
+    this.el.innerHTML = svg;
+    (opts.parent || scene.layers[opts.layer || 'nodes']).appendChild(this.el);
+    scene.nodes.push(this);
+  }
+  set(prop, t, dur, from, to, e = 'inOut') {
+    (this.tracks[prop] ||= []).push({ t, dur, from, to, e });
+    this.tracks[prop].sort((a, b) => a.t - b.t);
+    return this;
+  }
+  last(prop, dflt) { const k = this.tracks[prop]; return k ? k[k.length - 1].to : dflt; }
+  val(prop, t, dflt) {
+    const ks = this.tracks[prop]; if (!ks) return dflt;
+    let k = null; for (const c of ks) if (c.t <= t) k = c;
+    if (!k) return ks[0].from;
+    const p = k.dur ? clamp((t - k.t) / k.dur, 0, 1) : 1;
+    return k.from + (k.to - k.from) * ease[k.e](p);
+  }
+  /* verbs: each takes a start time in seconds and returns the node */
+  enter(t, how = 'up') {
+    this.set('o', t, .4, 0, 1, 'out');
+    if (how === 'up') this.set('dy', t, .55, 34, 0, 'out');
+    if (how === 'left') this.set('dx', t, .55, -60, 0, 'out');
+    if (how === 'right') this.set('dx', t, .55, 60, 0, 'out');
+    if (how === 'pop') this.set('s', t, .5, .7, 1, 'back');
+    return this;
+  }
+  exit(t) { return this.set('o', t, .35, this.last('o', 1), 0); }
+  dim(t, to = .25) { return this.set('o', t, .4, this.last('o', 1), to); }
+  undim(t) { return this.set('o', t, .4, this.last('o', 1), 1); }
+  move(t, x, y, dur = .8) {
+    const dx = this.last('dx', 0), dy = this.last('dy', 0);
+    return this.set('dx', t, dur, dx, x - this.x).set('dy', t, dur, dy, y - this.y);
+  }
+  scale(t, to, dur = .6) { return this.set('s', t, dur, this.last('s', 1), to); }
+  pulse(t) { return this.set('s', t, .18, 1, 1.07, 'out').set('s', t + .18, .3, 1.07, 1); }
+  shake(t) { [[0, -10], [-10, 10], [10, -7], [-7, 0]].forEach(([a, b], i) => this.set('dx', t + i * .07, .07, a, b, 'linear')); return this; }
+  apply(t) {
+    const o = this.val('o', t, 1), dx = this.val('dx', t, 0), dy = this.val('dy', t, 0), s = this.val('s', t, 1), r = this.val('r', t, 0);
+    const tr = `translate(${(this.x + dx).toFixed(2)} ${(this.y + dy).toFixed(2)})` + (r || s !== 1 ? ` translate(${this.ox} ${this.oy}) rotate(${r.toFixed(2)}) scale(${s.toFixed(4)}) translate(${-this.ox} ${-this.oy})` : '');
+    const extra = this.custom ? this.custom(t) : '';
+    const sig = o.toFixed(3) + tr + extra;
+    if (sig !== this.sig) {
+      this.sig = sig;
+      this.el.setAttribute('transform', tr); this.el.setAttribute('opacity', o.toFixed(3));
+      this.el.style.display = o < .004 ? 'none' : '';
+    }
+    return sig;
+  }
+}
+
+/* ---------- scene ---------- */
+let uid = 0;
+class Scene {
+  constructor({ title = '', subtitle = '', footer = '', chapter = null, duration = 8, bg, size = [W, H], diagram = false } = {}) {
+    const [cw, ch] = size;
+    Object.assign(this, { title, chapter, duration, W: cw, H: ch, diagram, nodes: [], layers: {}, cues: [], id: 's' + (uid++) });
+    const svg = this.svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${cw} ${ch}`); svg.setAttribute('xmlns', NS);
+    // diagrams use a hard, faint shadow: soft blurs band and bloat a GIF
+    svg.innerHTML = diagram ? `<defs><filter id="shadow" x="-5%" y="-5%" width="110%" height="115%"><feDropShadow dx="0" dy="4" stdDeviation="0" flood-color="#1B2540" flood-opacity=".07"/></filter><filter id="lift" x="-5%" y="-5%" width="110%" height="115%"><feDropShadow dx="0" dy="3" stdDeviation="0" flood-color="#1B2540" flood-opacity=".08"/></filter>${Kit.iconDefs || ''}</defs>` + rect(0, 0, cw, ch, 0, bg || theme.bg) : `<defs><filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#1B2540" flood-opacity=".13"/></filter>
+      <filter id="lift" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#1B2540" flood-opacity=".18"/></filter>${Kit.iconDefs || ''}</defs>`
+      + rect(0, 0, W, H, 0, bg || theme.bg);
+    for (const l of ['zones', 'links', 'packets', 'nodes', 'top']) svg.appendChild(this.layers[l] = document.createElementNS(NS, 'g'));
+    if (diagram) {
+      const m = 60, tw = cw - 2 * m - (theme.brand ? 104 : 0), plain = title.replace(/\*/g, ''), fs = fit(plain, tw, 54, 800, theme.sans);
+      const put = (x, y, str, o) => new Node(this, x, y, text(0, 0, str, o), { x: 0, y: -o.size * .8, w: measure(o.raw ? plain : str, o.size, o.weight, theme.sans), h: o.size }, { layer: 'top' });
+      if (title) put(m, 92, esc(title).replace(/\*(.+?)\*/g, `<tspan fill="${theme.accent}">$1</tspan>`), { size: fs, weight: 800, raw: true, spacing: -1 });
+      if (subtitle) put(m, 138, subtitle, { size: fit(subtitle, tw, 26, 500, theme.sans), weight: 500, fill: theme.muted });
+      if (footer) put(m, ch - 34, footer, { size: 21, weight: 600, fill: theme.muted });
+      if (theme.brand) new Node(this, cw - m - 84, 44, theme.brand, { x: 0, y: 0, w: 84, h: 84 }, { layer: 'top' });
+      return;
+    }
+    if (title) {
+      const html = esc(title).replace(/\*(.+?)\*/g, `<tspan fill="${theme.accent}">$1</tspan>`);
+      this.heading = new Node(this, 112, 136, text(0, 0, html, { size: 62, weight: 800, spacing: '-1.6', raw: true }), { x: 0, y: -50, w: measure(title.replace(/\*/g, ''), 62, 800), h: 64 }, { layer: 'top' });
+    }
+    if (theme.brand) new Node(this, W - 112 - 84, 76, theme.brand, { x: 0, y: 0, w: 84, h: 84 }, { layer: 'top' });
+    if (chapter) this.chapterPill(...chapter);
+  }
+  chapterPill(n, total, label) {
+    const c = theme.chapters[(n - 1) % theme.chapters.length], lw = measure(label, 24, 700);
+    const dots = 34 + (total - 1) * 17, w = 70 + lw + 22 + dots + 24, right = W - 112 - (theme.brand ? 108 : 0);
+    let x = -w + 70 + lw + 22, d = '';
+    for (let i = 1; i <= total; i++) { const dw = i === n ? 34 : 10; d += rect(x, -5, dw, 10, 5, i === n ? c : i < n ? theme.chapters[(i - 1) % theme.chapters.length] + '66' : '#DDE2EA'); x += dw + 7; }
+    return new Node(this, right, 118, rect(-w, -30, w, 60, 30, theme.card, theme.line, 2, 'filter="url(#lift)"') + `<circle cx="${-w + 32}" r="21" fill="${c}"/>`
+      + text(-w + 32, 7.5, n, { size: 21, weight: 800, fill: '#fff', anchor: 'middle' }) + text(-w + 66, 8, label, { size: 24, weight: 700, fill: c }) + d, { x: -w, y: -30, w, h: 60 }, { layer: 'top' });
+  }
+  node(x, y, svg, w, h, opts) { return new Node(this, x, y, svg, { x: -w / 2, y: -h / 2, w, h }, opts); }
+  cue(t, say) { this.cues.push({ t, say }); return this; }
+
+  label(x, y, str, o = {}) {
+    const size = o.size || 26, w = measure(str, size, o.weight || 600, o.mono ? theme.mono : theme.sans);
+    return this.node(x, y, text(0, size * .35, str, { size, weight: 600, anchor: 'middle', ...o }), w, size * 1.3, { layer: o.layer || 'nodes' });
+  }
+  /* wrapped paragraph, centred on x,y */
+  text(x, y, w, str, o = {}) {
+    const size = o.size || 22, weight = o.weight || 500, lines = String(str).split('\n').flatMap(par => { const out = ['']; for (const wd of par.split(' ')) { const t = out[out.length - 1]; if (t && measure(t + ' ' + wd, size, weight) > w) out.push(wd); else out[out.length - 1] = t ? t + ' ' + wd : wd; } return out; });
+    const lh = size * 1.38, h = lh * lines.length, left = o.align === 'left';
+    return this.node(x, y, lines.map((l, i) => text(left ? -w / 2 : 0, -h / 2 + lh * (i + .74), l, { fill: theme.muted, anchor: left ? 'start' : 'middle', ...o, size, weight })).join(''), w, h);
+  }
+  /* component card: icon, title, short line under it. Icon sits left, or on top with o.stack */
+  box(x, y, w, h, o) {
+    const c = o.color || theme.chapters[0], ic = o.icon && Kit.icons[o.icon]; if (o.icon && !ic) throw new Error(`No icon "${o.icon}"`);
+    const k = o.iconSize || (o.stack ? 62 : 54), pic = (cx, cy) => { const z = k / Math.max(ic.w * .72, ic.h); return `<g transform="translate(${cx} ${cy}) scale(${z}) translate(${-ic.w / 2} ${-ic.h / 2})">${ic.svg}</g>`; };
+    const subs = o.sub ? String(o.sub).split('\n') : [], th = 28 + subs.length * 27, iw = ic ? k * 1.35 : 0;
+    let s = rect(-w / 2, -h / 2, w, h, 16, o.fill || theme.card, c, 2.5, 'filter="url(#shadow)"'), tx = 0, ty = -th / 2, anchor = 'middle', room = w - 32;
+    if (ic && o.stack) { const all = k + 12 + th; s += pic(0, -all / 2 + k / 2); ty = -all / 2 + k + 12; }
+    else if (ic) { s += pic(-w / 2 + 18 + iw / 2, 0); tx = -w / 2 + 18 + iw + 14; anchor = 'start'; room = w - iw - 50; }
+    const widest = Math.max(measure(o.title, 18, 700), ...subs.map(l => measure(l, 18, 500))); if (widest > room) this.warn(`box "${o.title}" text is ${Math.ceil(widest - room)}px too wide: shorten it, widen the box${ic ? ', or set a smaller iconSize' : ''}`);
+    if ((ic && o.stack ? k + 12 + th : th) > h - 16) this.warn(`box "${o.title}" needs more height`);
+    s += text(tx, ty + 23, o.title, { size: fit(o.title, room, 26, 700, theme.sans), weight: 700, anchor });
+    subs.forEach((l, i) => s += text(tx, ty + 51 + i * 27, l, { size: fit(l, room, 20, 500, theme.sans), fill: theme.muted, anchor }));
+    return this.node(x, y, s, w, h);
+  }
+  badge(x, y, n, color = theme.accent) { return this.node(x, y, `<circle r="19" fill="${color}"/>` + text(0, 7.5, n, { size: 21, weight: 800, fill: '#fff', anchor: 'middle' }), 38, 38, { layer: 'top' }); }
+  /* Walk a dot through links in order, once per loop, pulsing each step's label and target. */
+  sequence(links, o = {}) {
+    const a = o.start ?? .2, each = (this.duration - a - .3) / links.length;
+    links.forEach((l, i) => { const t = a + i * each, d = Math.min(1.2, each * .78); l.send(t, { dur: d, color: o.color || theme.accent }); if (l.tag) l.tag.pulse(t); (Array.isArray(l.to) ? l.to : [l.to]).forEach(n => n.container || n.pulse(t + d - .08)); });
+    return this;
+  }
+  pill(x, y, str, tone = 'ok', size = 24) {
+    const p = pillSvg(0, 0, str, tone, size);
+    return this.node(x, y, `<g transform="translate(${-p.w / 2} 0)">${p.svg}</g>`, p.w, size * 1.7, { layer: 'top' });
+  }
+  /* shaded icon with a label underneath. names: see Kit.icons */
+  icon(name, x, y, o = {}) {
+    const ic = Kit.icons[name]; if (!ic) throw new Error(`No icon "${name}". Available: ${Object.keys(Kit.icons).join(', ')}`);
+    const k = (o.size || ic.w) / ic.w, w = ic.w * k, h = ic.h * k, lw = o.label ? measure(o.label, 25, 600, theme.mono) : 0, sub = o.sub ? measure(o.sub, 20, 500, theme.mono) : 0;
+    const svg = `<g transform="scale(${k}) translate(${-ic.w / 2} ${-ic.h / 2})">${ic.svg}</g>`
+      + (o.label ? text(0, h / 2 + 42, o.label, { size: 25, weight: 600, mono: true, anchor: 'middle' }) : '') + (o.sub ? text(0, h / 2 + 72, o.sub, { size: 20, mono: true, fill: theme.muted, anchor: 'middle' }) : '');
+    const fw = Math.max(w, lw, sub), fh = h + (o.label ? 50 : 0) + (o.sub ? 30 : 0);
+    return this.node(x, y, svg, w, h, { full: { x: -fw / 2, y: -h / 2, w: fw, h: fh } });
+  }
+  /* white tile holding any SVG (your logos) or a kit icon */
+  tile(x, y, { icon, svg, label, size = 116, viewBox = 24 }) {
+    const ic = icon && Kit.icons[icon], s = size * .58;
+    const inner = ic ? (k => `<g transform="scale(${k}) translate(${-ic.w / 2} ${-ic.h / 2})">${ic.svg}</g>`)(s / Math.max(ic.w, ic.h)) : `<g transform="scale(${s / viewBox}) translate(${-viewBox / 2} ${-viewBox / 2})">${svg || ''}</g>`;
+    const lw = label ? measure(label, 24, 600, theme.mono) : 0, fw = Math.max(size, lw);
+    return this.node(x, y, rect(-size / 2, -size / 2, size, size, size * .24, '#fff', theme.line, 2, 'filter="url(#lift)"') + inner + (label ? text(0, size / 2 + 40, label, { size: 24, weight: 600, mono: true, anchor: 'middle' }) : ''), size, size,
+      { full: { x: -fw / 2, y: -size / 2, w: fw, h: size + (label ? 48 : 0) } });
+  }
+  person(x, y, look, o = {}) {
+    const d = o.size || 128, fw = Math.max(d, o.name ? measure(o.name, 27, 700) : 0, o.role ? measure(o.role, 21, 500, theme.mono) : 0);
+    return this.node(x, y, `<g transform="scale(${d / 128})">${Kit.avatar(look, this.id + this.nodes.length)}</g>` + (o.name ? text(0, d / 2 + 40, o.name, { size: 27, weight: 700, anchor: 'middle' }) : '')
+      + (o.role ? text(0, d / 2 + 70, o.role, { size: 21, mono: true, fill: theme.muted, anchor: 'middle' }) : ''), d, d, { full: { x: -fw / 2, y: -d / 2, w: fw, h: d + (o.name ? 48 : 0) + (o.role ? 30 : 0) } });
+  }
+  /* titled environment / cluster / network boundary. Drawn behind nodes. */
+  zone(x, y, w, h, o = {}) {
+    const c = o.color || theme.chapters[1], solid = o.solid;
+    const svg = solid ? card(w, h, 18) + topBar(w, h, 58, 18, c) + text(-w / 2 + 24, -h / 2 + 38, o.title || '', { size: 25, weight: 800, fill: '#fff' }) + text(w / 2 - 24, -h / 2 + 37, o.note || '', { size: 21, mono: true, fill: '#fff', anchor: 'end' })
+      : rect(-w / 2, -h / 2, w, h, 18, c + '0D', c, 2.5, o.dashed ? 'stroke-dasharray="10 9"' : '') + text(-w / 2 + 24, -h / 2 + 40, o.title || '', { size: 23, weight: 600, mono: true, fill: c }) + text(w / 2 - 24, -h / 2 + 40, o.note || '', { size: 20, mono: true, fill: theme.muted, anchor: 'end' });
+    const z = this.node(x, y, svg, w, h, { layer: 'zones', container: true }), L = x - w / 2, T = y - h / 2;
+    z.zone = { l: L, t: T, r: L + w, b: T + h, title: o.title || '' };
+    if (o.title) z.zone.head = solid ? { l: L, t: T, r: L + w, b: T + 58 } : { l: L + 18, t: T + 14, r: L + 30 + measure(o.title, 23, 600, theme.mono), b: T + 52 };
+    return z;
+  }
+  /* app window. body: {table:{cols,rows}} | {files:[[kind,name,note]], head} | {svg} ; sidebar:{title,items} */
+  browser(x, y, w, h, o = {}) {
+    const L = -w / 2, T = -h / 2, bar = 60; let s = card(w, h, 20) + topBar(w, h, bar, 20, '#EDF0F5');
+    ['#EF6A5E', '#F4BE4F', '#61C554'].forEach((c, i) => s += `<circle cx="${L + 32 + i * 26}" cy="${T + 30}" r="8" fill="${c}"/>`);
+    if (o.url) s += rect(L + 122, T + 11, Math.min(w - 150, measure(o.url, 20, 500, theme.mono) + 44), 38, 19, '#fff') + text(L + 144, T + 37, o.url, { size: 20, mono: true, fill: '#3B4355' });
+    let bx = L + 28, bw = w - 56, by = T + bar;
+    if (o.sidebar) {
+      const sw = 170; s += `<path d="M${L + 1} ${by}h${sw}v${h - bar - 1}h${-(sw - 19)}a19 19 0 0 1 -19 -19z" fill="${theme.navy}"/>` + text(L + 22, by + 46, o.sidebar.title, { size: fit(o.sidebar.title, sw - 36, 25, 800, theme.sans), weight: 800, fill: '#fff' });
+      o.sidebar.items.forEach((it, i) => s += text(L + 22, by + 94 + i * 40, it, { size: 20, weight: 600, fill: i ? '#B9C2D6' : '#fff' }));
+      bx += sw; bw -= sw;
+    }
+    if (o.head) { s += text(bx, by + 46, o.head, { size: 26, weight: 700, fill: theme.info }) + rect(bx, by + 68, bw, 2, 0, theme.line); by += 70; }
+    const list = o.table || (o.files && { cols: null, rows: o.files.map(([k, n, note]) => [{ icon: k, t: n }, { muted: note || '' }]) });
+    const rows = [];
+    if (list) {
+      const n = list.rows[0].length, ws = list.widths || Array(n).fill(1), tot = ws.reduce((a, b) => a + b, 0);
+      const xs = ws.map((_, i) => bx + bw * ws.slice(0, i).reduce((a, b) => a + b, 0) / tot);
+      let y0 = by + 12;
+      if (list.cols) { list.cols.forEach((c, i) => s += text(xs[i], by + 42, c.toUpperCase(), { size: 18, weight: 700, fill: theme.muted, spacing: 1 })); s += rect(bx, by + 60, bw, 2, 0, theme.line); y0 = by + 62; }
+      const rh = list.rowH || 58;
+      list.rows.forEach((r, j) => {
+        let g = '';
+        r.forEach((c, i) => {
+          const cy = rh / 2 + 8, cw = bw * ws[i] / tot - 14;
+          if (c && c.pill) g += pillSvg(xs[i], rh / 2, c.pill, c.tone, 19).svg;
+          else if (c && c.icon) g += (c.icon === 'dir' ? `<path d="M${xs[i]} ${rh / 2 - 9}q0-3 3-3h7l4 4h10q3 0 3 3v14q0 3-3 3h-21q-3 0-3-3z" fill="#6AA5F2"/>` : `<path d="M${xs[i] + 4} ${rh / 2 - 13}h11l7 7v19h-18z" fill="none" stroke="#6B7486" stroke-width="2.2" stroke-linejoin="round"/>`) + text(xs[i] + 40, cy, c.t, { size: 23, weight: 600 });
+          else { const str = c && c.muted !== undefined ? c.muted : String(c), mono = /^[$#]?[A-Z0-9][A-Z0-9.,:-]*\d/.test(str); g += text(xs[i], cy, str, { size: fit(str, cw, 22, 500, mono ? theme.mono : theme.sans), mono, fill: c && c.muted !== undefined ? theme.muted : theme.ink }); }
+        });
+        rows.push([y0 + j * rh, g + rect(bx, rh - 1, bw, 1.5, 0, '#E8EBF1')]);
+      });
+    }
+    if (o.svg) s += o.svg;
+    const nd = this.node(x, y, s, w, h); nd.rows = rows.map(([ry, g]) => new Node(this, 0, ry, g, { x: 0, y: 0, w: 0, h: 0 }, { parent: nd.el, child: true }));
+    const bottom = rows.length ? rows[rows.length - 1][0] + (list.rowH || 58) : 0; if (bottom > h / 2) this.warn(`browser "${o.url || ''}" content is ${Math.ceil(bottom - h / 2)}px taller than its window`);
+    return nd;
+  }
+  /* lines: "$ cmd" typed · "+ ok" green · "! err" red · "# note" dim · anything else is output */
+  terminal(x, y, w, h, lines, o = {}) {
+    const L = -w / 2, T = -h / 2, size = o.size || 23, lh = size * 1.62; let s = card(w, h, 18, '#0B0F19', '#0B0F19') + topBar(w, h, 52, 18, '#1C2233');
+    ['#EF6A5E', '#F4BE4F', '#61C554'].forEach((c, i) => s += `<circle cx="${L + 28 + i * 25}" cy="${T + 26}" r="7.5" fill="${c}"/>`);
+    s += text(0, T + 33, o.title || 'terminal', { size: 19, mono: true, fill: '#98A2B8', anchor: 'middle' });
+    const nd = this.node(x, y, s, w, h), colors = { '+': '#6EE7B7', '!': '#FCA5A5', '#': '#7D879C' };
+    nd.lines = lines.map((ln, i) => {
+      const k = ln[0], cmd = ln.startsWith('$ '), col = !cmd && ln[1] === ' ' && colors[k], str = cmd || col ? ln.slice(2) : ln, ly = T + 52 + 22 + lh * (i + .7);
+      const lw = measure((cmd ? '$ ' : '') + str, size, 500, theme.mono); if (lw > w - 60) this.warn(`terminal line is ${Math.ceil(lw - w + 60)}px too wide: "${str}"`);
+      const c = new Node(this, L + 30, ly, cmd ? text(0, 0, `<tspan fill="#6EE7B7">$ </tspan><tspan class="t" fill="#fff">${esc(str)}</tspan>`, { size, weight: 600, mono: true, raw: true }) : text(0, 0, str, { size, mono: true, fill: col || '#C7CEDC' }), { x: 0, y: 0, w: 0, h: 0 }, { parent: nd.el, child: true, cmd, str });
+      if (cmd) { const el = c.el.querySelector('.t'); let shown = -1; c.custom = t => { const n = Math.round(c.val('chars', t, str.length)); if (n !== shown) el.textContent = str.slice(0, shown = n); return 'c' + n; }; }
+      return c;
+    });
+    if (74 + lh * lines.length > h) this.warn(`terminal "${o.title || ''}" needs height ${Math.ceil(74 + lh * lines.length + 16)}`);
+    /* play(t, from, to): type commands, reveal output. Returns the time it finishes. */
+    nd.play = (t, from = 0, to = lines.length, cps = 26) => {
+      for (const c of nd.lines.slice(from, to)) {
+        c.set('o', t, .12, 0, 1);
+        if (c.cmd) { const d = c.str.length / cps; c.set('chars', t + .1, d, 0, c.str.length, 'linear'); t += d + .35; } else t += .24;
+      } return t;
+    };
+    return nd;
+  }
+  /* code file. Lines starting "+ " or "- " are drawn as a diff when o.diff is true. */
+  code(x, y, w, o) {
+    const size = o.size || 23, lh = size * 1.6, h = 66 + lh * o.lines.length + 22, L = -w / 2, T = -h / 2, f = 26;
+    let s = `<path d="M${L + 10} ${T}H${w / 2 - f}L${w / 2} ${T + f}V${h / 2 - 10}q0 10-10 10H${L + 10}q-10 0-10-10V${T + 10}q0-10 10-10z" fill="#fff" stroke="${theme.line}" stroke-width="2" filter="url(#shadow)"/><path d="M${w / 2 - f} ${T}v${f - 6}q0 6 6 6h${f - 6}z" fill="#DCE2EC"/>`
+      + text(L + 26, T + 40, o.file, { size: 22, weight: 700, mono: true, fill: theme.accent }) + rect(L + 26, T + 56, w - 52, 2, 0, '#E8EBF1');
+    o.lines.forEach((ln, i) => {
+      const ly = T + 66 + lh * (i + .75), add = o.diff && ln[0] === '+', del = o.diff && ln[0] === '-'; if (add || del) s += rect(L + 2, ly - lh * .72, w - 4, lh, 0, add ? theme.okBg : theme.badBg);
+      const lw = measure(ln, size, 500, theme.mono); if (lw > w - 48) this.warn(`code line is ${Math.ceil(lw - w + 48)}px too wide: "${ln}"`);
+      s += text(L + 26, ly, add || del ? `<tspan fill="${add ? theme.ok : theme.bad}">${ln[0]}</tspan>${highlight(ln.slice(1))}` : highlight(ln), { size, mono: true, raw: true });
+    });
+    return this.node(x, y, s, w, h);
+  }
+  /* change-request card: title, number, file line, reviewer */
+  review(x, y, w, o) {
+    const h = 216, L = -w / 2, p = pillSvg(0, 0, o.status || 'Approved', o.tone || 'ok', 21);
+    const nd = this.node(x, y, card(w, h, 18) + `<g transform="translate(${L + 42} -64)" fill="none" stroke="${theme.ink}" stroke-width="3.4"><circle cx="-9" cy="-11" r="5"/><circle cx="-9" cy="11" r="5"/><circle cx="10" cy="11" r="5"/><path d="M-9-6V6M10 6V-4q0-7-7-7H0"/></g>`
+      + text(L + 70, -55, `${esc(o.title)} <tspan fill="${theme.muted}" font-weight="500">#${o.n || 1}</tspan>`, { size: 27, weight: 700, raw: true }) + text(L + 28, -14, `${esc(o.file || '')} <tspan fill="${theme.ok}">+${o.add || 0}</tspan> <tspan fill="${theme.bad}">-${o.del || 0}</tspan>`, { size: 21, mono: true, raw: true, fill: theme.muted })
+      + rect(L, 10, w, 2, 0, theme.line) + `<g transform="translate(${L + 62} 60) scale(.54)">${Kit.avatar(o.look || 'ada', this.id + 'r' + this.nodes.length)}</g>` + text(L + 112, 68, o.by || '', { size: 24, weight: 600 }), w, h);
+    nd.status = new Node(this, w / 2 - 28 - p.w / 2, 60, `<g transform="translate(${-p.w / 2} 0)">${p.svg}</g>`, { x: 0, y: 0, w: 0, h: 0 }, { parent: nd.el, child: true });
+    return nd;
+  }
+
+  /* ---------- links ---------- */
+  /* Straight or elbowed path between two nodes. o: {from,to:'left|right|top|bottom', bend, kind:'road'|'line'|'arrow', color, at: position 0-1 of the gate} */
+  link(a, b, o = {}) {
+    const abs = n => ({ l: n.x + n.box.x, r: n.x + n.box.x + n.box.w, t: n.y + n.box.y, b: n.y + n.box.y + n.box.h, low: n.y + n.full.y + n.full.h, cx: n.x + n.box.x + n.box.w / 2, cy: n.y + n.box.y + n.box.h / 2 });
+    const A = abs(a), B = abs(b), gapX = Math.max(B.l - A.r, A.l - B.r), gapY = Math.max(B.t - A.b, A.t - B.b), horiz = gapX >= gapY;
+    // when the smaller node's centre lies within the other's side, both ends share it so the link is straight
+    const share = (lo, hi, c) => { const [m, n] = A[hi] - A[lo] < B[hi] - B[lo] ? [A, B] : [B, A]; return m[c] > n[lo] + 30 && m[c] < n[hi] - 30 ? m[c] : null; };
+    const sy0 = o.bend ? null : share('t', 'b', 'cy'), sx0 = o.bend ? null : share('l', 'r', 'cx');
+    const side = (S, O, forced) => {
+      const s = forced || (horiz ? (O.cx > S.cx ? 'right' : 'left') : (O.cy > S.cy ? 'bottom' : 'top')), pad = 14;
+      const iy = Math.min(40, (S.b - S.t) / 2), ix = Math.min(40, (S.r - S.l) / 2);
+      return s === 'right' || s === 'left' ? { s, x: s === 'right' ? S.r + pad : S.l - pad, y: o.bend ? S.cy : sy0 ?? clamp(O.cy, S.t + iy, S.b - iy) } : { s, y: s === 'bottom' ? S.low + pad : S.t - pad, x: o.bend ? S.cx : sx0 ?? clamp(O.cx, S.l + ix, S.r - ix) };
+    };
+    const p = side(A, B, o.from), q = side(B, A, o.to), kind = o.kind || (this.diagram ? 'flow' : 'road'), c = o.color || (kind === 'road' ? theme.road : theme.chapters[1]);
+    const nudge = (e, v = 0) => { if (e.s === 'left' || e.s === 'right') e.y += v; else e.x += v; };
+    nudge(p, o.shiftFrom ?? o.shift); nudge(q, o.shiftTo ?? o.shift);
+    let d = `M${p.x} ${p.y}L${q.x} ${q.y}`;
+    if (o.bend && (Math.abs(p.x - q.x) > 2 && Math.abs(p.y - q.y) > 2 || p.s === q.s)) {
+      // the middle leg sits halfway, or outside both ends when they leave the same side, or at bendAt (x for left/right, y for top/bottom)
+      const h1 = p.s === 'left' || p.s === 'right', h2 = q.s === 'left' || q.s === 'right', sx = Math.sign(q.x - p.x), sy = Math.sign(q.y - p.y), out = o.bendOut ?? 48;
+      const mid = (a, b, lo) => o.bendAt ?? (p.s === q.s ? (lo ? Math.min(a, b) - out : Math.max(a, b) + out) : (a + b) / 2), sg = v => Math.sign(v) || 1;
+      if (h1 && h2) { const m = mid(p.x, q.x, p.s === 'left'), s1 = sg(m - p.x), s2 = sg(q.x - m), r = Math.min(26, Math.abs(q.y - p.y) / 2, Math.abs(m - p.x), Math.abs(q.x - m)); d = `M${p.x} ${p.y}H${m - s1 * r}Q${m} ${p.y} ${m} ${p.y + sy * r}V${q.y - sy * r}Q${m} ${q.y} ${m + s2 * r} ${q.y}H${q.x}`; }
+      else if (!h1 && !h2) { const m = mid(p.y, q.y, p.s === 'top'), s1 = sg(m - p.y), s2 = sg(q.y - m), r = Math.min(26, Math.abs(q.x - p.x) / 2, Math.abs(m - p.y), Math.abs(q.y - m)); d = `M${p.x} ${p.y}V${m - s1 * r}Q${p.x} ${m} ${p.x + sx * r} ${m}H${q.x - sx * r}Q${q.x} ${m} ${q.x} ${m + s2 * r}V${q.y}`; }
+      else if (h1) { const r = 26; d = `M${p.x} ${p.y}H${q.x - sx * r}Q${q.x} ${p.y} ${q.x} ${p.y + sy * r}V${q.y}`; }
+      else { const r = 26; d = `M${p.x} ${p.y}V${q.y - sy * r}Q${p.x} ${q.y} ${p.x + sx * r} ${q.y}H${q.x}`; }
+    }
+    const pointed = kind === 'arrow' || kind === 'flow', sw = o.width || (kind === 'road' ? 24 : kind === 'flow' ? 4 : 5);
+    const nd = new Node(this, 0, 0, `<path d="${d}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>` + (pointed ? `<path class="h" d="${kind === 'flow' ? 'M-13-9L2 0L-13 9' : 'M-17-11L3 0L-17 11'}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>` : ''), { x: 0, y: 0, w: 0, h: 0 }, { layer: 'links', link: true });
+    const path = nd.el.querySelector('path'), head = nd.el.querySelector('.h'), len = path.getTotalLength();
+    const at = f => path.getPointAtLength(clamp(f, 0, 1) * len);
+    Object.assign(nd, { at, len, from: a, to: b });
+    const beats = Math.max(1, Math.round((o.speed || 60) * this.duration / 24)); // whole dashes per loop, so the last frame meets the first
+    nd.custom = t => {
+      if (kind === 'flow' && !nd.tracks.p) { path.setAttribute('stroke-linecap', 'butt'); path.setAttribute('stroke-dasharray', '14 10'); const off = o.still ? 0 : -((t / this.duration * beats) % 1) * 24; path.setAttribute('stroke-dashoffset', off.toFixed(2)); if (head) { const e = at(1), b4 = at(1 - 6 / len); head.setAttribute('transform', `translate(${e.x} ${e.y}) rotate(${Math.atan2(e.y - b4.y, e.x - b4.x) * 180 / Math.PI})`); } return 'f' + off.toFixed(2); }
+      const pr = nd.val('p', t, 1); path.style.display = pr <= .001 ? 'none' : '';
+      if (pr < 1) { path.setAttribute('stroke-dasharray', `${pr * len} ${len + 60}`); } else path.removeAttribute('stroke-dasharray');
+      if (head) { const e = at(pr), b4 = at(pr - 6 / len); head.setAttribute('transform', `translate(${e.x} ${e.y}) rotate(${Math.atan2(e.y - b4.y, e.x - b4.x) * 180 / Math.PI})`); head.style.display = pr < .05 ? 'none' : ''; }
+      return 'p' + pr.toFixed(4);
+    };
+    if (o.label || o.step) {
+      const ls = o.label ? String(o.label).split('\n') : [], fs = 20, tw = Math.max(0, ...ls.map(l => measure(l, fs, 600))), bw = (o.step ? 38 : 0) + (ls.length ? tw + 24 : 0), bh = Math.max(38, ls.length * 26 + 12), m = at(o.labelAt ?? .5);
+      const svg = (ls.length ? rect(-bw / 2, -bh / 2, bw, bh, 19, '#fff', theme.line, 1.5) : '') + (o.step ? `<circle cx="${-bw / 2 + 19}" r="19" fill="${o.stepColor || theme.accent}"/>` + text(-bw / 2 + 19, 7.5, o.step, { size: 21, weight: 800, fill: '#fff', anchor: 'middle' }) : '')
+        + ls.map((l, i) => text(-bw / 2 + (o.step ? 47 : 12), -ls.length * 13 + i * 26 + 20, l, { size: fs, weight: 600 })).join('');
+      nd.tag = this.node(m.x + (o.labelDx || 0), m.y + (o.labelDy || 0), svg, bw, bh, { layer: 'top', tagOf: nd });
+    }
+    /* cycle(): evenly spaced dots that never stop. o: {n, trips, color, label, offset} */
+    nd.cycle = (co = {}) => { const n = co.n || 1, trips = co.trips || 1; for (let i = 0; i < n; i++) { const dot = nd.send(0, { ...co, dur: .01 }), base = Node.prototype.apply; dot.tracks = {}; dot.apply = t => { const f = (t / this.duration * trips + i / n + (co.offset || 0)) % 1, pt = at(f); dot.x = pt.x; dot.y = pt.y; dot.tracks.o = [{ t: -1, dur: 0, from: 0, to: clamp(Math.min(f, 1 - f) * len / 16, 0, 1), e: 'linear' }]; return base.call(dot, t); }; } return nd; };
+    nd.draw = (t, dur = .7) => nd.set('p', t, dur, 0, 1);
+    /* send(t): a dot travels the path. o: {dur, from, to, color, label, back} */
+    nd.send = (t, so = {}) => {
+      const col = so.color || theme.chapters[1], lw = so.label ? measure(so.label, 20, 700, theme.mono) + 28 : 0;
+      const dot = new Node(this, 0, 0, so.label ? rect(-lw / 2, -19, lw, 38, 19, col) + text(0, 7, so.label, { size: 20, weight: 700, mono: true, fill: '#fff', anchor: 'middle' }) : `<circle r="19" fill="${col}" opacity=".2"/><circle r="12" fill="${col}"/>`, { x: 0, y: 0, w: 0, h: 0 }, { layer: 'packets', link: true });
+      const dur = so.dur || 1.1, f0 = so.from ?? (so.back ? 1 : 0), f1 = so.to ?? (so.back ? 0 : 1), pos = new Node(this, 0, 0, '', {}, { parent: dot.el, child: true });
+      pos.set('f', t, dur, f0, f1); dot.set('o', t, .12, 0, 1, 'linear'); if (!so.stay) dot.set('o', t + dur - .1, .12, 1, 0, 'linear');
+      const base = dot.apply.bind(dot); dot.apply = tt => { const pt = at(pos.val('f', tt, f0)); dot.x = pt.x; dot.y = pt.y; return base(tt); };
+      dot.end = t + dur; return dot;
+    };
+    /* gate(f): barrier standing on the road at fraction f. .open(t) .close(t) */
+    nd.gate = (f = .5, go = {}) => {
+      // on a steep road the post stands beside it, so the arm crosses the traffic
+      const pt = at(f), q1 = at(f - .02), q2 = at(f + .02), steep = Math.abs(q2.y - q1.y) > Math.abs(q2.x - q1.x);
+      const g = Kit.gate(), post = this.node(pt.x - (steep ? 46 : 0), pt.y - (steep ? 8 : 30), g.post, 44, 78, { layer: 'top', ox: 0, oy: 38 });
+      post.gateOf = nd; post.full = { x: -22, y: -40, w: 44, h: 80 };
+      post.arm = new Node(this, 0, -20, g.arm, { x: 0, y: 0, w: 0, h: 0 }, { parent: post.el, child: true });
+      const up = -64; post.arm.set('r', -1, 0, go.open ? up : 0, go.open ? up : 0);
+      post.open = t => { post.arm.set('r', t, .5, post.arm.last('r', 0), up, 'back'); return post; };
+      post.close = t => { post.arm.set('r', t, .4, post.arm.last('r', 0), 0, 'back'); return post; };
+      return post;
+    };
+    return nd;
+  }
+  warn(m) { (this.warnings ||= []).push(m); }
+  renderAt(t) { let s = ''; for (const n of this.nodes) s += n.apply(t) + '|'; return s; }
+
+  /* Boxes off the stage, or covering each other while both are visible. */
+  check() {
+    const out = [...(this.warnings || [])], seen = new Set(), ns = this.nodes.filter(n => !n.link && !n.child && !n.container && n.full.w);
+    const name = n => ([...n.el.querySelectorAll('text')].map(e => e.textContent.trim()).filter(Boolean).join(' ').slice(0, 30) || 'shape') + ` @${Math.round(n.x)},${Math.round(n.y)}`;
+    for (let t = 0; t <= this.duration; t += .5) {
+      const bs = ns.filter(n => n.val('o', t, 1) > .5).map(n => { const s = n.val('s', t, 1), x = n.x + n.val('dx', t, 0), y = n.y + n.val('dy', t, 0); return { n, l: x + n.full.x * s, r: x + (n.full.x + n.full.w) * s, t: y + n.full.y * s, b: y + (n.full.y + n.full.h) * s }; });
+      bs.forEach((a, i) => {
+        const past = [['left', 40 - a.l], ['right', a.r - (this.W - 40)], ['top', 30 - a.t], ['bottom', a.b - (this.H - 20)]].filter(([, v]) => v > 0).map(([k, v]) => `${Math.ceil(v)}px past the ${k}`);
+        if (past.length) { const m = `off stage or in the margin: ${name(a.n)} is ${past.join(' and ')} edge (margins: 40 at the sides, 30 top, 20 bottom)`; if (!seen.has(m)) { seen.add(m); out.push(`${t}s ${m}`); } }
+        for (const b of bs.slice(i + 1)) { if (a.n.over === b.n || b.n.over === a.n || (a.n.gateOf && b.n.gateOf)) continue; const ox = Math.min(a.r, b.r) - Math.max(a.l, b.l), oy = Math.min(a.b, b.b) - Math.max(a.t, b.t); if (ox > 6 && oy > 6) { const m = `overlap ${Math.round(ox)}x${Math.round(oy)}: ${name(a.n)} / ${name(b.n)}`, k = name(a.n) + name(b.n); if (!seen.has(k)) { seen.add(k); out.push(`${t}s ${m}`); } } }
+      });
+    }
+    for (const l of this.nodes.filter(n => n.at)) for (const n of ns) {
+      if (n === l.from || n === l.to || n.gateOf || n.tagOf === l || n.over === l.from || n.over === l.to) continue;
+      for (let i = 1; i < 60; i++) { const q = l.at(i / 60); if (q.x > n.x + n.full.x && q.x < n.x + n.full.x + n.full.w && q.y > n.y + n.full.y && q.y < n.y + n.full.y + n.full.h) { out.push(`link ${name(l.from)} -> ${name(l.to)} runs behind ${name(n)}`); break; } }
+    }
+    const zones = this.nodes.filter(n => n.zone), inside = (q, r, pad = 0) => q.x > r.l - pad && q.x < r.r + pad && q.y > r.t - pad && q.y < r.b + pad;
+    const absBox = n => ({ l: n.x + n.box.x, r: n.x + n.box.x + n.box.w, t: n.y + n.box.y, b: n.y + n.box.y + n.box.h });
+    for (const l of this.nodes.filter(n => n.at)) {
+      for (const n of [l.from, l.to]) { // a link that doubles back through one of its own ends
+        if (!n || !n.box || !n.box.w) continue; const r = absBox(n);
+        for (let i = 4; i < 57; i++) if (inside(l.at(i / 60), r, -4)) { out.push(`link ${name(l.from)} -> ${name(l.to)} passes through ${name(n)}: change from/to, or set bendAt`); break; }
+      }
+      for (const z of zones) if (z.zone.head) for (let i = 1; i < 60; i++) if (inside(l.at(i / 60), z.zone.head, 4)) { out.push(`link ${name(l.from)} -> ${name(l.to)} crosses the title of zone "${z.zone.title}": route it elsewhere (bendAt, from/to) or move the zone`); break; }
+    }
+    for (const n of ns) { if (n.gateOf) continue; // anything half in, half out of a zone
+      const r = { l: n.x + n.full.x, r: n.x + n.full.x + n.full.w, t: n.y + n.full.y, b: n.y + n.full.y + n.full.h };
+      for (const z of zones) { const Z = z.zone, ox = Math.min(r.r, Z.r) - Math.max(r.l, Z.l), oy = Math.min(r.b, Z.b) - Math.max(r.t, Z.t);
+        if (Z.head && Math.min(r.r, Z.head.r) - Math.max(r.l, Z.head.l) > 2 && Math.min(r.b, Z.head.b) - Math.max(r.t, Z.head.t) > 2) out.push(`${n.tagOf ? 'label' : 'object'} ${name(n)} covers the title of zone "${Z.title}": keep the top 60px of a zone clear`);
+        if (ox > 6 && oy > 6 && (r.l < Z.l - 2 || r.r > Z.r + 2 || r.t < Z.t - 2 || r.b > Z.b + 2)) out.push(`${n.tagOf ? 'label' : 'object'} ${name(n)} sits on the edge of zone "${Z.title}": ${n.tagOf ? 'move it into the gap with labelAt, labelDx or labelDy' : 'move it fully inside or outside'}`); }
+    }
+    return out;
+  }
+}
+
+const defs = [];
+window.Kit = { theme, text, rect, measure, esc, W, H, scene: (opts, build) => defs.push([opts, build]), defs,
+  /* one looping picture. opts: {title, subtitle, footer, size:[w,h], loop: seconds} */
+  diagram: (opts, build) => defs.push([{ size: [1200, 1200], ...opts, duration: opts.loop || 4, diagram: true }, build]),
+  async load() {
+    await Promise.all(['500 20px ', '600 20px ', '700 20px ', '800 20px '].flatMap(w => [theme.sans, theme.mono].map(f => document.fonts.load(w + f.split(',')[0]))));
+    const host = document.createElement('div'); host.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden'; document.body.appendChild(host); // paths need a document to be measured
+    return defs.map(([o, b]) => { const s = new Scene(o); host.appendChild(s.svg); b(s); s.renderAt(0); return s; });
+  } };
+})();

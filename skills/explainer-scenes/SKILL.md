@@ -1,0 +1,57 @@
+---
+name: explainer-scenes
+description: Create and refine polished technical diagrams, animated as seamless looping GIFs for newsletters, docs and social posts, or as PNG, SVG and HTML. Covers architecture, request flows, "how X works", comparisons, pipelines, Kubernetes, networking and security diagrams with icons, people, numbered steps and flowing arrows. Use when the user asks for an animated diagram, a ByteByteGo-style or infographic-style explainer, an architecture visual, or wants an existing one changed. Also makes narrated 1920x1080 scenes as MP4.
+compatibility: Any agent that can write files and run shell commands. Needs Node 22+ and Chrome, Chromium or Edge; ffmpeg for GIF and MP4. No npm packages, no network.
+---
+
+# Explainer diagrams
+
+A diagram is one small JavaScript file. The kit supplies the artwork, arrows, looping motion and layout checks. That file is the source: keep it, because every later change is an edit to it.
+
+Commands below use `$S` for the absolute path of `scripts/scenes.mjs` in this skill's folder: set `S=/path/to/explainer-scenes/scripts/scenes.mjs` once, or type the path. All commands print the output path and exit non-zero on failure; errors name the line in your file.
+
+First time on a machine, run `node $S doctor`. It says whether Node, a browser and ffmpeg were found, and what to set if not.
+
+## Create
+
+1. **Plan.** Read `references/diagrams.md`. Write the title and the numbered steps in words before choosing positions. Verify technical claims you aren't sure of.
+2. **Write the file.** `node $S new my-diagram.js` copies a small working starter. For a fuller one, copy the closest picture from `assets/examples/diagrams.js`: a numbered flow with zones, a four-panel comparison, or layers stacked top to bottom. Components are in `references/components.md`.
+3. **Check.** `node $S check my-diagram.js` reports overlaps, links running behind objects or doubling back through their own ends, links crossing zone titles, objects and labels on zone edges, text too wide, and items in the margin. Each line says what to change. Add `--json` for structured output. Fix every line, then check again.
+4. **Look.** `node $S still my-diagram.js -o look.png`, and open the image. `check` compares boxes only; it can't see a label hiding a short arrow, lopsided spacing or a confusing route. To see the motion, `node $S sheet my-diagram.js -o motion.png` puts five moments of the loop side by side. If you can't view images, say so and ask the user to look.
+5. **Export.**
+   ```bash
+   node $S gif  my-diagram.js -o my-diagram.gif              # 20 fps, full width
+   node $S gif  my-diagram.js -o small.gif --width 800       # for email
+   node $S html my-diagram.js -o my-diagram.html             # sharp at any size, plays offline
+   node $S svg  my-diagram.js -o my-diagram.svg              # still, editable
+   ```
+   With several pictures in one file, add `--scene N`. Deliver the GIF and the `.js` source together. Aim for under 2 MB in email: shorten the loop, lower `--fps` to 12, or reduce the width, in that order.
+
+## Refine
+
+Find the `.js` source first; if only a GIF or PNG exists, rebuild the source from it and say so. Then:
+
+- Make the smallest edit that answers the request, and leave other positions alone. People notice when parts they liked move.
+- "Too busy" means remove objects or split the picture, not shrink the text.
+- "Hard to follow" usually means the reading order is unclear: put step 1 top left, run left to right then down, and cut crossing links.
+- "Make it pop" or "more like X": change `Kit.theme`, spacing and contrast before adding objects.
+- Run check and look again after every edit. Compare with the previous still, so a fix doesn't break something else.
+
+## Principles
+
+- Every arrow is a claim about who contacts whom. Get it right before making it pretty.
+- Motion shows direction and order. If a moving part doesn't explain anything, hold it still.
+- The still first frame has to make sense alone, since some mail apps never play the GIF.
+- Use specific, invented data and example.com domains. Never put real hostnames, IPs or customer names in unless the user supplied them for this picture.
+
+## Style
+
+Set it once at the top of the file: `Object.assign(Kit.theme, { accent: '#0E7490', brand: '<rect .../>' })`. `brand` is SVG for an 84x84 box at top right, for the user's own logo. `footer` in the options takes a handle or site name.
+
+For product logos, use official SVG through `d.tile(x, y, { svg, viewBox, label })`; don't redraw them from memory. When the user names another publication as inspiration, match its clarity and pacing and keep this kit's own artwork, with no copied layouts, names or branding.
+
+Missing icon: define it in the diagram file, `Kit.icons.robot = { w: 120, h: 120, svg: '...' }`, drawn from 0,0. Match the set: light from above, two or three tones. Gradients: `steel steelH dark screen gold blue teal coral violet green paper cloudg wood`, as `fill="url(#teal)"`. If it will be reused, add it to `assets/art.js`.
+
+## Narrated scenes
+
+For video, use `Kit.scene` (1920x1080, things enter over time). Read `references/storyboard.md`, copy from `assets/examples/delivery-app.js`, review with `node $S sheet`, export with `node $S mp4 ... [--audio voice.mp3]`.

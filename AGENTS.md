@@ -1,0 +1,17 @@
+# Working in this repo
+
+This repo IS the skill. The canonical content is `skills/explainer-scenes/`; everything else supports it. Read
+`docs/HANDOFF.md` for the design decisions, what has been tested and what is next.
+
+- Run `tests/run.sh` before committing (`QUICK=1` skips the GIF and MP4 exports). Every example must `check` clean.
+- After changing `assets/` or `scripts/`, also look at a still of each example: `check` compares boxes and cannot see
+  balance or a confusing route.
+- Keep the skill harness-neutral: no tool names from one agent product in `SKILL.md` or `references/` (the test greps
+  for some). Plain Markdown and one Node script with no npm dependencies; Node 22+ built-ins only.
+- `SKILL.md` stays short; detail goes in `references/`, loaded on demand. Every file it names must exist (tested).
+- Arrows in examples are claims: draw who contacts whom, and verify technical facts before committing an example.
+- Nothing private goes in a committed file: no employer, client or internal system names, hostnames or home paths.
+  `tests/guard.local` (gitignored, one regex per line) lists them; `tests/run.sh` fails if a tracked file matches.
+- macOS BSD tools: no GNU `sed -i` without `''`, no `\n` in sed replacements.
+- Commits you help write carry a `Co-Authored-By:` trailer naming the tool. Add a `CHANGELOG.md` entry under
+  Unreleased for user-visible changes.

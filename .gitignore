@@ -1,0 +1,24 @@
+# OS / editors
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
+
+# Local agent-harness state (the skill itself is harness-neutral)
+.claude/
+.opencode/
+.agents/
+
+# Private names the leak guard in tests/run.sh checks for (one ERE per line)
+tests/guard.local
+
+# Scratch renders: commit renders only under docs/img/
+*.gif
+*.mp4
+*.srt
+*.png
+!docs/img/*
+/out/
+/tmp/

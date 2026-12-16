@@ -1,0 +1,68 @@
+# Components
+
+All `x, y` are centres, in pixels. Times are seconds from the start. Both kinds of picture use the same components.
+
+```js
+Kit.diagram({ title: 'Plain *accent*', subtitle, footer, size: [1200, 1300], loop: 6 }, d => { ... });  // looping GIF
+```
+The title block takes the top 160px. Keep 60px side margins. Every component returns a node, and verbs chain.
+
+```js
+Kit.scene({ title: 'Plain *accent*', chapter: [2, 9, 'Networking'], duration: 8 }, s => { ... });
+```
+`Kit.scene` is a 1920x1080 narrated scene. `chapter` is [number, total, label], optional. Below, `s` is either one.
+
+## Objects
+
+| Call | Notes |
+|---|---|
+| `s.box(x, y, w, h, {icon, title, sub, color, fill, stack, iconSize})` | The main building block: icon, title, short second line (`\n` for more). `stack: true` puts the icon on top |
+| `s.person(x, y, look, {name, role, size})` | looks: ada ben chloe dev eun farah gus hana, or `{skin, hair, style, top, bg, glasses, beard}`; styles: short bun long bob curls bald hijab |
+| `s.icon(name, x, y, {label, sub, size})` | size = width. Names: server (one flat unit) rack (three units: a machine or cluster) database laptop phone cloud globe key lock shield bug box (a package, pods) container (shipping container: a runtime or image) gear queue bucket (object storage) file mail chart bell clock check cross balancer chip (a CPU, agent or node process) |
+| `s.tile(x, y, {icon \| svg, viewBox, label, size})` | White rounded tile. `svg` takes any markup, `viewBox` its size (24 by default) |
+| `s.browser(x, y, w, h, {url, sidebar:{title,items}, table \| head+files \| svg})` | table: `{cols, rows, widths, rowH}`; a cell is text or `{pill, tone}`. files: `[['dir'\|'file', name, note]]`. `node.rows[i]` can be animated |
+| `s.terminal(x, y, w, h, lines, {title, size})` | `"$ cmd"` typed, `"+ "` green, `"! "` red, `"# "` dim, else output. `node.play(t, from, to)` returns its end time |
+| `s.code(x, y, w, {file, lines, diff})` | Height follows the lines. With `diff`, start lines with `+`, `-` or a space |
+| `s.review(x, y, w, {title, n, file, add, del, look, by, status, tone})` | Change-request card, 216 high. `node.status.enter(t)` reveals the pill |
+| `s.zone(x, y, w, h, {title, note, color, solid, dashed})` | Boundary behind other objects. `solid` gives a coloured header |
+| `s.text(x, y, w, str, {size, align, weight, fill})` | Wrapped paragraph, w = line width |
+| `s.badge(x, y, n, color)` | Number in a circle, when it isn't on a link |
+| `s.pill(x, y, text, tone)` | tones: ok warn bad info plain |
+| `s.label(x, y, text, {size, mono, fill})` | Loose text. Use sparingly |
+| `s.node(x, y, svg, w, h)` | Anything else, drawn around 0,0 |
+
+## Links
+
+`s.link(a, b, {kind, from, to, bend, color, step, label})`
+- kind: `flow` (dashed arrow that keeps moving, default in diagrams: "A sends to B"), `arrow` (solid, still), `line` (no head: "A is attached to B", such as a disk on a server), `road` (wide, for scenes).
+- Sides are picked automatically; force them with `from`/`to`: left right top bottom. Without `bend` the link is straight, and when one object's centre lies within the other's side it is drawn straight across.
+- `bend: true` makes right-angle turns. Where the middle leg goes:
+  - both ends on left/right sides: a vertical leg halfway between them; both on top/bottom: a horizontal leg halfway.
+  - both ends on the *same* side (`from: 'left', to: 'left'`): the leg runs 48px outside the further end (`bendOut` changes 48), so the link goes round, not through.
+  - `bendAt: 300` puts the middle leg at x = 300 (left/right ends) or y = 300 (top/bottom ends). Use it to run a long link down an empty gutter between columns.
+  - one end on a side, one on top or bottom: a single corner.
+- `step: 3, label: 'save'` puts a numbered label on the link. Move it with `labelAt` (0 to 1), `labelDx`, `labelDy`. `\n` makes two lines. Leave at least 60px more space between objects than the label is wide, or it hides the arrow.
+- `shift` moves both ends sideways, along the side they sit on, for a request and reply pair: `link(a, b, {shift: -22})`, `link(b, a, {shift: 22})`. `shiftFrom` / `shiftTo` move one end, so several links can leave the same side. Don't shift an end that is already lined up: it moves off the straight line.
+- `speed` sets the flow in px/s (60). `still: true` stops it.
+- `.cycle({n, trips, label, color})` keeps dots moving round the loop without a seam: constant traffic.
+- `s.sequence([link1, link2, ...])` sends one dot through the links in order, once per loop, and pulses each label and target. With n links and a loop of L seconds, step k (from 1) starts at about 0.2 + (k - 1) × (L - 0.5) / n seconds, so `--t` with that value shows the dot on step k.
+- `.draw(t, dur)` draws it in (scenes).
+- `.send(t, {dur, color, label, back, from, to, stay})` moves a dot along it. `{to: .3, stay: true}` stops it part way.
+- `.gate(f)` puts a closed barrier at fraction f; then `.enter(t)`, `.open(t)`, `.close(t)`, `.shake(t)`. The arm needs about 110px to its right.
+
+## Verbs on any node
+
+In a diagram, use only `pulse`, `shake`, `send`, `cycle` and gates that return to where they started. Anything that enters, exits or moves will jump when the loop restarts.
+
+`enter(t, 'up'|'left'|'right'|'pop'|'fade')`, `exit(t)`, `dim(t)`, `undim(t)`, `move(t, x, y, dur)`, `scale(t, to, dur)`, `pulse(t)`, `shake(t)`.
+A node with no `enter` is visible from the start. Links don't follow a node that moves, so move things before their links are drawn.
+
+For a deliberate overlap, such as a check badge on a tile, set `badge.over = tile` so `check` ignores it.
+
+## Narration
+
+`s.cue(t, 'sentence')` records what is said when. It isn't drawn; MP4 renders write the cues to an .srt file.
+
+## Colours
+
+`Kit.theme`: accent ink muted line card bg road navy, ok warn bad info (and `okBg` etc.), `chapters[]`.

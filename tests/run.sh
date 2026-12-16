@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Regression tests for the explainer-scenes skill. Run from anywhere; exits non-zero on the first failure count > 0.
+# Needs Node 22+, Chrome/Chromium/Edge, ffmpeg. Set QUICK=1 to skip the GIF and MP4 exports.
+set -uo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SKILL="$ROOT/skills/explainer-scenes"
+S="$SKILL/scripts/scenes.mjs"
+OUT="${TMPDIR:-/tmp}/explainer-scenes-tests"
+rm -rf "$OUT" && mkdir -p "$OUT"
+fail=0; pass=0
+ok()  { pass=$((pass + 1)); echo "ok   $1"; }
+bad() { fail=$((fail + 1)); echo "FAIL $1"; [ -n "${2:-}" ] && echo "$2" | sed 's/^/     /'; }
+
+# expect <name> <exit code> <regex the output must match or ""> -- command...
+expect() {
+  local name="$1" code="$2" re="$3"; shift 4
+  local got; got="$("$@" 2>&1)"; local rc=$?
+  if [ "$rc" -ne "$code" ]; then bad "$name (exit $rc, wanted $code)" "$got"; return; fi
+  if [ -n "$re" ] && ! grep -Eq -- "$re" <<<"$got"; then bad "$name (output did not match /$re/)" "$got"; return; fi
+  ok "$name"
+}
+
+echo "== toolchain"
+node "$S" doctor || { echo "toolchain not ready"; exit 1; }
+
+echo "== examples: check clean, render a still of every picture"
+for f in "$SKILL"/assets/examples/*.js "$SKILL/assets/starter.js"; do
+  b="$(basename "$f" .js)"
+  expect "check $b" 0 "" -- node "$S" check "$f"
+  n="$(node "$S" check "$f" --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).length))')"
+  for i in $(seq 1 "$n"); do
+    expect "still $b #$i" 0 "\.png$" -- node "$S" still "$f" --scene "$i" -o "$OUT/$b-$i.png"
+  done
+done
+
+echo "== exports from a fresh starter"
+expect "new" 0 "" -- node "$S" new "$OUT/starter.js"
+expect "new refuses to overwrite" 2 "already exists" -- node "$S" new "$OUT/starter.js"
+expect "check --json" 0 '"problems": \[\]' -- node "$S" check "$OUT/starter.js" --json
+expect "still at t=2" 0 "" -- node "$S" still "$OUT/starter.js" --t 2 -o "$OUT/starter-t2.png"
+expect "svg" 0 "" -- node "$S" svg "$OUT/starter.js" -o "$OUT/starter.svg"
+expect "html" 0 "" -- node "$S" html "$OUT/starter.js" -o "$OUT/starter.html"
+grep -q '<svg' "$OUT/starter.svg" && ok "svg has <svg>" || bad "svg has <svg>"
+if [ -z "${QUICK:-}" ]; then
+  expect "gif" 0 "MB" -- node "$S" gif "$OUT/starter.js" -o "$OUT/starter.gif" --width 800
+  expect "sheet" 0 "" -- node "$S" sheet "$SKILL/assets/examples/delivery-app.js" -o "$OUT/sheet.png"
+  expect "mp4 one scene" 0 "frames drawn" -- node "$S" mp4 "$SKILL/assets/examples/delivery-app.js" --scene 1 -o "$OUT/scene1.mp4"
+fi
+
+echo "== errors are clear and exit non-zero"
+printf '' > "$OUT/empty.js"
+printf "Kit.diagram({ title: 'x', size: [1200, 700], loop: 3 }, d => {\n  d.icon('nosuch', 300, 300);\n});\n" > "$OUT/icon.js"
+printf "// a comment\nKit.diagram({ title: 'x', size: [1200, 700], loop: 3 }, d => {\n  d.box(300, 300, 200, 100, { title: nope });\n});\n" > "$OUT/undef.js"
+printf "Kit.diagram({ title: 'x',\n" > "$OUT/syntax.js"
+printf "Kit.diagram({ title: 'x', size: [1200, 700], loop: 3 }, d => {\n  d.box(300, 300, 200, 100, { title: 'A' });\n  d.box(320, 300, 200, 100, { title: 'B' });\n  d.box(1180, 300, 200, 100, { title: 'C' });\n});\n" > "$OUT/overlap.js"
+expect "missing file"   2 "not found"                         -- node "$S" check "$OUT/nope.js"
+expect "empty file"     1 "no Kit.diagram"                    -- node "$S" check "$OUT/empty.js"
+expect "unknown icon"   1 'No icon "nosuch".*icon\.js:2:'     -- node "$S" check "$OUT/icon.js"
+expect "undefined name" 1 'nope is not defined.*undef\.js:3:' -- node "$S" check "$OUT/undef.js"
+expect "syntax error"   1 "SyntaxError"                       -- node "$S" check "$OUT/syntax.js"
+expect "overlap found"  1 "overlap .*A @300,300 / B"          -- node "$S" check "$OUT/overlap.js"
+expect "off stage found" 1 "off stage"                        -- node "$S" check "$OUT/overlap.js"
+expect "bad --scene"    1 "--scene must be 1 to 1"            -- node "$S" still "$OUT/overlap.js" --scene 4
+expect "bad command"    2 "usage"                             -- node "$S" frobnicate "$OUT/overlap.js"
+expect "browser missing" 1 "CHROME=.* does not exist"         -- env CHROME=/nonexistent node "$S" still "$OUT/starter.js"
+expect "ffmpeg missing" 1 "needs ffmpeg"                      -- env FFMPEG=/nonexistent node "$S" gif "$OUT/starter.js"
+
+echo "== skill folder"
+fm="$(awk 'NR==1&&/^---$/{f=1;next} f&&/^---$/{exit} f' "$SKILL/SKILL.md")"
+grep -q '^name: explainer-scenes$' <<<"$fm" && ok "frontmatter name matches folder" || bad "frontmatter name matches folder"
+desc="$(grep '^description:' <<<"$fm" | cut -d' ' -f2-)"
+[ -n "$desc" ] && [ "${#desc}" -le 1024 ] && ok "description present, ${#desc} <= 1024 chars" || bad "description length ${#desc}"
+lines="$(wc -l < "$SKILL/SKILL.md" | tr -d ' ')"
+[ "$lines" -le 500 ] && ok "SKILL.md is $lines lines (<= 500)" || bad "SKILL.md is $lines lines"
+for ref in $(grep -oE '(references|assets|scripts)/[A-Za-z0-9_./-]+\.(md|js|mjs|html)' "$SKILL/SKILL.md" | sort -u); do
+  [ -e "$SKILL/$ref" ] && ok "SKILL.md link $ref exists" || bad "SKILL.md link $ref is broken"
+done
+# The skill must stay harness-neutral: no tool names from one agent product in the files agents read.
+if grep -rnEi 'claude code|\bRead tool\b|\bBash tool\b|ToolSearch|TodoWrite|codex cli|opencode|cursor' "$SKILL" --include='*.md'; then
+  bad "harness-specific names in skill docs (above)"
+else ok "skill docs are harness-neutral"; fi
+
+echo "== private-name guard"
+if [ -f "$ROOT/tests/guard.local" ] && command -v git >/dev/null && git -C "$ROOT" rev-parse >/dev/null 2>&1; then
+  hits="$(git -C "$ROOT" ls-files -co --exclude-standard -z | (cd "$ROOT" && xargs -0 grep -niIE -f tests/guard.local -- 2>/dev/null) | grep -v '^tests/guard.local:')"
+  [ -z "$hits" ] && ok "no private names in tracked files" || bad "private names found" "$hits"
+else echo "skip (no tests/guard.local)"; fi
+
+echo
+echo "$pass passed, $fail failed. Renders in $OUT"
+[ "$fail" -eq 0 ]

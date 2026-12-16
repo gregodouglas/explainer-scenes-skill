@@ -1,0 +1,38 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-15
+
+First release.
+
+### Added
+
+- `explainer-scenes` Agent Skill: looping animated diagrams (GIF, PNG, SVG, HTML) and narrated 1920x1080 scenes (MP4
+  with SRT), from one plain JavaScript file per picture. No npm dependencies.
+- `scenes.mjs doctor` reports Node, browser and ffmpeg, and what to set when one is missing.
+- `check` reports links that double back through their own ends, links crossing a zone title, objects covering a zone
+  title, and objects or labels sitting on a zone edge. Each message says what to change; margin messages say by how
+  many pixels and which edge.
+- `bendAt` and `bendOut` link options to place the middle leg of a bent link.
+- Third diagram pattern, layers (`What's under a container?`), in `assets/examples/diagrams.js`.
+- `tests/run.sh`, CI on Ubuntu, `install.sh`, Claude Code plugin manifest.
+
+### Changed
+
+- Runtime errors in a diagram file name its line and column (`file.js:3:32`); syntax errors print the message as well
+  as the line.
+- Browser discovery covers Chrome, Chromium, Edge and Brave on macOS, Linux (PATH, snap) and Windows (Program Files,
+  LocalAppData), plus Playwright and Puppeteer caches. `FFMPEG` overrides the ffmpeg path.
+- The kubectl example draws controllers, scheduler and kubelet calling the API server, which is who opens the
+  connection, instead of the API server calling them.
+
+### Fixed
+
+- A bent link with both ends on the same side (`from: 'left', to: 'left'`) ran back through its target; it now goes
+  round the outside.
+- `new` copied the starter with owner-only permissions.

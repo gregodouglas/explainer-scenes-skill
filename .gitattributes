@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.sh  text eol=lf
+*.mjs text eol=lf
+*.js  text eol=lf
+*.md  text eol=lf
+*.png   binary
+*.gif   binary
+*.woff2 binary
+docs/img/** linguist-generated -diff
+skills/explainer-scenes/assets/examples/** linguist-documentation

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Explainer scenes</title>
+<style>/*FONTS*/
+*{box-sizing:border-box}body{margin:0;background:#E9ECF2;color:#111827;font:500 16px 'Plus Jakarta Sans Variable',system-ui,sans-serif}
+body.film{background:#fff;overflow:hidden}body.film #ui{display:none}body.film #stage{width:var(--w);max-width:none;margin:0;border-radius:0;box-shadow:none}
+#stage{width:min(100vw,calc((100vh - 96px)*var(--ar,1.7778)));margin:0 auto;background:#fff;cursor:pointer}#stage svg{display:block;width:100%;height:auto}
+#ui{display:flex;gap:12px;align-items:center;max-width:1100px;margin:14px auto;padding:0 16px}
+button{font:inherit;font-weight:700;min-width:44px;height:44px;border:1px solid #C6CDD9;border-radius:12px;background:#fff;color:inherit;padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #2563EB;outline-offset:2px}input{flex:1;min-width:60px;accent-color:#E0532F}#n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.sheet{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:8px;background:#8891A3}.sheet svg{width:100%;display:block}
+</style></head><body>
+<div id="stage"></div>
+<div id="ui"><button id="play" aria-label="Play or pause">Pause</button><button id="prev" aria-label="Previous scene">‹</button><button id="next" aria-label="Next scene">›</button><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in scene"><span id="n"></span></div>
+<script>/*KIT*/</script><script>/*ART*/</script><script>window.onerror = (m, f, line, col, e) => { (window.fileErrors ||= []).push((e ? e.name + ': ' + e.message : m) + ` at p.html:${line}:${col}`); };</script>
+<script>
+/*SCENES*/
+</script>
+<script>
+const film = location.hash === '#film', stage = document.getElementById('stage'), $ = id => document.getElementById(id);
+let scenes = [], cur = -1, t = 0, playing = !film && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (film) document.body.classList.add('film');
+function show(i, at) { if (i !== cur) { stage.replaceChildren(scenes[i].svg); cur = i; stage.style.setProperty('--ar', scenes[i].W / scenes[i].H); stage.style.setProperty('--w', scenes[i].W + 'px'); } t = at; return scenes[i].renderAt(at); }
+function exportSvg() { return new XMLSerializer().serializeToString(scenes[cur].svg).replace('<defs>', '<defs><style>' + document.querySelector('style').textContent.split('\n')[0] + '</style>'); }
+function sheet(ids) { document.body.style.overflow = 'visible'; const g = document.createElement('div'); g.className = 'sheet';
+  ids.forEach(i => [.1, .3, .5, .75, 1].forEach(f => { scenes[i].renderAt(scenes[i].duration * f); g.appendChild(scenes[i].svg.cloneNode(true)); })); document.body.replaceChildren(g); }
+window.ready = Kit.load().then(s => {
+  if (window.fileErrors) throw new Error(fileErrors.join('; ')); if (!s.length) throw new Error('no Kit.diagram or Kit.scene in this file');
+  scenes = window.scenes = s; if (film) return;
+  const ui = () => { $('play').textContent = playing ? 'Pause' : 'Play'; $('n').textContent = `${cur + 1}/${scenes.length}`; $('seek').value = 1000 * t / scenes[cur].duration; };
+  const go = (i, at = 0) => { show((i + scenes.length) % scenes.length, at); ui(); };
+  const toggle = () => { if (!playing && t >= scenes[cur].duration) go(cur + 1); playing = !playing; ui(); };
+  $('play').onclick = stage.onclick = toggle; $('prev').onclick = () => go(cur - 1); $('next').onclick = () => go(cur + 1);
+  $('seek').oninput = e => { playing = false; show(cur, e.target.value / 1000 * scenes[cur].duration); ui(); };
+  onkeydown = e => { if (e.target.matches('button,input')) return; if (e.key === ' ') { e.preventDefault(); toggle(); } if (e.key === 'ArrowRight') go(cur + 1); if (e.key === 'ArrowLeft') go(cur - 1); };
+  if (scenes.length < 2) $('prev').hidden = $('next').hidden = $('n').hidden = true;
+  go(0, playing || scenes[0].diagram ? 0 : scenes[0].duration); let last = performance.now();
+  requestAnimationFrame(function tick(now) { const d = Math.min(.1, (now - last) / 1000); last = now; if (playing) { if (t + d >= scenes[cur].duration) go(scenes[cur].diagram ? cur : cur + 1, scenes[cur].diagram ? t + d - scenes[cur].duration : 0); else { show(cur, t + d); ui(); } } requestAnimationFrame(tick); });
+});
+</script></body></html>
