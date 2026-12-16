@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A plugin marketplace (`.claude-plugin/marketplace.json`), so Claude Code installs the skill with
+  `/plugin install explainer-scenes --marketplace gregodouglas/explainer-scenes-skill`. Its version is kept in sync
+  with the others by `tests/version.sh` and `release.sh`.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added

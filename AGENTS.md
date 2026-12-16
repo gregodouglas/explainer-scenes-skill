@@ -19,9 +19,9 @@ This repo IS the skill. The canonical content is `skills/explainer-scenes/`; eve
 - Commits you help write carry a `Co-Authored-By:` trailer naming the tool. Add a `CHANGELOG.md` entry under
   Unreleased for user-visible changes; the pre-commit hook refuses a change under `skills/` without one
   (`NO_CHANGELOG=1` for changes users won't notice).
-- Versions: `.claude-plugin/plugin.json`, the `metadata.version` in `SKILL.md` and the newest CHANGELOG release must
-  agree (`tests/version.sh`, run by `tests/run.sh` and CI). Never edit them by hand or tag by hand: `./release.sh
-  <X.Y.Z|major|minor|patch>` bumps all three, dates the changelog, runs the tests, commits, tags `vX.Y.Z` and pushes;
+- Versions: `.claude-plugin/plugin.json`, its entry in `marketplace.json`, the `metadata.version` in `SKILL.md` and the
+  newest CHANGELOG release must agree (`tests/version.sh`, run by `tests/run.sh` and CI). Never edit them by hand or tag by hand: `./release.sh
+  <X.Y.Z|major|minor|patch>` bumps them all, dates the changelog, runs the tests, commits, tags `vX.Y.Z` and pushes;
   the tag's workflow publishes the GitHub release from that changelog section. Patch for fixes, minor for new
   features or checks, major for a change that breaks existing diagram files.
 - `tests/run.sh` turns on the repo's git hooks (`core.hooksPath=.githooks`) the first time it runs in a clone.

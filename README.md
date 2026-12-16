@@ -111,7 +111,16 @@ plus Chrome or the built-in Edge. Then run
 
 ## Install
 
-**For you, in every project** (symlinks, so `git pull` updates the skill):
+**Claude Code, as a plugin** (updates with `/plugin update`):
+
+```text
+/plugin install explainer-scenes --marketplace gregodouglas/explainer-scenes-skill
+```
+
+On Claude Code before 2.1.275: `/plugin marketplace add gregodouglas/explainer-scenes-skill`, then
+`/plugin install explainer-scenes@explainer-scenes`.
+
+**For you, in every project, any agent** (symlinks, so `git pull` updates the skill):
 
 ```sh
 git clone https://github.com/gregodouglas/explainer-scenes-skill.git

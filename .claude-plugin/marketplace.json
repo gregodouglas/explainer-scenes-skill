@@ -1,0 +1,26 @@
+{
+  "name": "explainer-scenes",
+  "owner": {
+    "name": "Gregory Douglas"
+  },
+  "metadata": {
+    "description": "Animated technical diagrams for coding agents: looping GIFs, PNG, SVG, HTML and narrated MP4."
+  },
+  "plugins": [
+    {
+      "name": "explainer-scenes",
+      "source": "./",
+      "description": "Animated technical diagrams as looping GIFs, plus PNG, SVG, HTML and narrated MP4: one small JS file per picture, with a layout checker.",
+      "version": "0.2.0",
+      "license": "MIT",
+      "keywords": [
+        "diagrams",
+        "animation",
+        "gif",
+        "svg",
+        "explainer",
+        "agent-skill"
+      ]
+    }
+  ]
+}

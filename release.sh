@@ -4,8 +4,8 @@
 #   ./release.sh <X.Y.Z | major | minor | patch> [--no-push]
 #
 # Checks main is clean and up to date, that CHANGELOG.md has entries under ## [Unreleased], then sets the version in
-# .claude-plugin/plugin.json and SKILL.md, turns Unreleased into ## [X.Y.Z] - today, runs tests/run.sh, commits
-# "Release X.Y.Z", tags vX.Y.Z and pushes both at once. The tag starts .github/workflows/release.yml, which checks the
+# .claude-plugin/plugin.json, marketplace.json and SKILL.md, turns Unreleased into ## [X.Y.Z] - today, runs
+# tests/run.sh, commits "Release X.Y.Z", tags vX.Y.Z and pushes both at once. The tag starts .github/workflows/release.yml, which checks the
 # versions again, runs the tests and publishes the GitHub release with that CHANGELOG section as its notes.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; cd "$ROOT"
@@ -34,6 +34,8 @@ echo "release $cur -> $new"
 node -e '
   const fs = require("fs"), [v] = process.argv.slice(1), p = ".claude-plugin/plugin.json";
   const j = JSON.parse(fs.readFileSync(p, "utf8")); j.version = v; fs.writeFileSync(p, JSON.stringify(j, null, 2) + "\n");
+  const mp = ".claude-plugin/marketplace.json", m = JSON.parse(fs.readFileSync(mp, "utf8"));
+  m.plugins.find(x => x.name === "explainer-scenes").version = v; fs.writeFileSync(mp, JSON.stringify(m, null, 2) + "\n");
   const s = "skills/explainer-scenes/SKILL.md"; fs.writeFileSync(s, fs.readFileSync(s, "utf8").replace(/^(\s+version:\s*)"?[\w.-]+"?/m, `$1"${v}"`));
   const c = "CHANGELOG.md", day = new Date().toISOString().slice(0, 10);
   fs.writeFileSync(c, fs.readFileSync(c, "utf8").replace(/^## \[Unreleased\]\n/m, `## [Unreleased]\n\n## [${v}] - ${day}\n`));
@@ -44,7 +46,7 @@ if [ -z "${SKIP_TESTS:-}" ]; then
   bash tests/run.sh > "${TMPDIR:-/tmp}/release-tests.log" 2>&1 || { git checkout -- .; die "tests failed; nothing changed. Log: ${TMPDIR:-/tmp}/release-tests.log"; }
 fi
 
-git add .claude-plugin/plugin.json skills/explainer-scenes/SKILL.md CHANGELOG.md
+git add .claude-plugin/plugin.json .claude-plugin/marketplace.json skills/explainer-scenes/SKILL.md CHANGELOG.md
 RELEASING=1 git commit -q -m "Release $new"
 git tag -a "v$new" -m "explainer-scenes $new" -m "$notes"
 echo "committed and tagged v$new"
