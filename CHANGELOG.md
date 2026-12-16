@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
 ### Added
 
 - A plugin marketplace (`.claude-plugin/marketplace.json`), so Claude Code installs the skill with
