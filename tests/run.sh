@@ -97,6 +97,13 @@ printf '{ "accent": "#0E7490", "logo": "logo.svg", "footer": "example.com" }' > 
 cp "$SKILL/assets/starter.js" "$OUT/themed/t.js"
 expect "theme beside the file"     0 "theme: .*scenes-theme.json \(beside the scene file\)" -- node "$S" check "$OUT/themed/t.js"
 expect "theme applied in still"    0 "t-themed\.png" -- node "$S" still "$OUT/themed/t.js" -o "$OUT/t-themed.png"
+expect "preset by name"            0 "theme: preset midnight" -- node "$S" check "$OUT/themed/t.js" --theme midnight
+printf '{ "preset": "graphite", "accent": "#FF0000" }' > "$OUT/preset-file.json"
+expect "preset in a theme file"    0 "theme: .*preset-file.json \(preset graphite\)" -- node "$S" still "$OUT/themed/t.js" --theme "$OUT/preset-file.json" -o "$OUT/t-graphite.png"
+expect "unknown preset"            2 'no colour preset "neon"' -- env SCENES_THEME=neon node "$S" check "$OUT/themed/t.js"
+for p in "$SKILL"/assets/themes/*.json; do n="$(basename "$p" .json)"
+  expect "preset $n: examples check clean" 0 "" -- node "$S" check "$SKILL/assets/examples/diagrams.js" --theme "$n"
+done
 printf '{ "colour": "red" }' > "$OUT/bad-theme.json"
 expect "theme: unknown key"        2 "unknown key colour"  -- node "$S" check "$OUT/themed/t.js" --theme "$OUT/bad-theme.json"
 printf '{ "logo": "missing.svg" }' > "$OUT/nologo.json"

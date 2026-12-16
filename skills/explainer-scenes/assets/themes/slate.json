@@ -1,0 +1,6 @@
+{
+  "bg": "#F4F6F9", "card": "#FFFFFF", "soft": "#E9EDF3", "ink": "#0F172A", "muted": "#5B6678", "line": "#CBD3DF",
+  "accent": "#4F46E5", "road": "#C3CCD9", "navy": "#1E293B",
+  "ok": "#047857", "okBg": "#D9F5EA", "warn": "#A15C07", "warnBg": "#FDF0D5", "bad": "#BE123C", "badBg": "#FDE2E8", "info": "#1D4ED8", "infoBg": "#DCE7FD",
+  "chapters": ["#334155", "#0E7490", "#4F46E5", "#9333EA", "#C026D3", "#4D7C0F", "#0369A1", "#B45309", "#3730A3", "#047857"]
+}

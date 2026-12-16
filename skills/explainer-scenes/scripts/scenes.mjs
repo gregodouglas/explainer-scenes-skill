@@ -3,6 +3,7 @@
 // node scenes.mjs <check|still|gif|html|svg|sheet|mp4> scenes.js [-o out] [--scene N] [--t SECONDS] [--fps N] [--width 1200] [--audio voice.mp3]
 // node scenes.mjs doctor              says what is installed and what is missing
 // A theme (accent, logo, footer...) comes from --theme file.json, else SCENES_THEME, else scenes-theme.json beside the scene file.
+// --theme or SCENES_THEME can also name a built-in colour preset (assets/themes/*.json), and a theme file can start from one with "preset".
 // Needs Node 22+, Chrome, Chromium or Edge (set CHROME if it isn't found), and ffmpeg for gif and mp4 (set FFMPEG). No npm install.
 import { spawn, execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync, renameSync, statSync, readdirSync } from 'node:fs';
@@ -10,10 +11,13 @@ import { tmpdir, homedir } from 'node:os';
 import { join, dirname, basename, resolve, delimiter } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+const PRESETS = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'themes');
+const presetNames = () => { try { return readdirSync(PRESETS).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort(); } catch { return []; } };
 const USAGE = `usage: scenes.mjs new file.js
        scenes.mjs <check|still|gif|html|svg|sheet|mp4> file.js [-o out] [--scene N] [--t S] [--fps N] [--width PX] [--audio file] [--theme file.json] [--json]
        scenes.mjs doctor
-theme: --theme file.json, else SCENES_THEME, else scenes-theme.json beside the scene file`;
+theme: --theme file.json, else SCENES_THEME, else scenes-theme.json beside the scene file
+colour presets: --theme <name> or "preset": "<name>" in a theme file. Names: ${presetNames().join(' ')}`;
 const NODE_OK = +process.versions.node.split('.')[0] >= 22;
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 const env = process.env, win = process.platform === 'win32';
@@ -65,15 +69,25 @@ try { execFileSync(process.execPath, ['--check', src], { stdio: 'pipe' }); } cat
   const [where, ...more] = String(e.stderr).trim().split('\n\n'); console.error(where + '\n' + (more.find(b => /Error/.test(b)) || '').split('\n')[0]); process.exit(1);
 }
 const assets = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets');
-const THEME_KEYS = ['accent', 'ink', 'muted', 'line', 'card', 'bg', 'soft', 'road', 'navy', 'ok', 'okBg', 'warn', 'warnBg', 'bad', 'badBg', 'info', 'infoBg', 'chapters', 'sans', 'mono', 'logo', 'brand', 'footer'];
+const THEME_KEYS = ['preset', 'accent', 'ink', 'muted', 'line', 'card', 'bg', 'soft', 'road', 'navy', 'ok', 'okBg', 'warn', 'warnBg', 'bad', 'badBg', 'info', 'infoBg', 'chapters', 'sans', 'mono', 'logo', 'brand', 'footer'];
 function loadTheme() { // JSON with Kit.theme keys, plus logo (an SVG file, relative to the theme) and footer
   const beside = join(dirname(resolve(src)), 'scenes-theme.json');
   const [from, file] = opt('--theme') ? ['--theme', opt('--theme')] : env.SCENES_THEME ? ['SCENES_THEME', env.SCENES_THEME] : existsSync(beside) ? ['beside the scene file', beside] : [];
   if (!file) return null;
   const fail = m => { console.error(`theme ${file} (${from}): ${m}`); process.exit(2); }, path = resolve(file);
-  if (!existsSync(path)) fail('not found');
-  let t; try { t = JSON.parse(readFileSync(path, 'utf8')); } catch (e) { fail(`not valid JSON: ${e.message}`); }
+  const named = !/[\\/]|\.json$/i.test(file) && !existsSync(path); // a bare word is a preset name
+  let t;
+  if (named) t = { preset: file };
+  else {
+    if (!existsSync(path)) fail('not found');
+    try { t = JSON.parse(readFileSync(path, 'utf8')); } catch (e) { fail(`not valid JSON: ${e.message}`); }
+  }
   if (!t || typeof t !== 'object' || Array.isArray(t)) fail('must be a JSON object');
+  const preset = t.preset;
+  if (preset != null) { // the preset's colours first, then this file's own keys on top
+    if (typeof preset !== 'string' || !presetNames().includes(preset)) fail(`no colour preset "${preset}". Presets: ${presetNames().join(', ')}${named ? '. A theme file needs a path or a .json name' : ''}`);
+    const { preset: _, ...own } = t; t = { ...JSON.parse(readFileSync(join(PRESETS, preset + '.json'), 'utf8')), ...own };
+  }
   const bad = Object.keys(t).filter(k => !THEME_KEYS.includes(k)); if (bad.length) fail(`unknown key ${bad.join(', ')}. Keys: ${THEME_KEYS.join(' ')}`);
   for (const [k, v] of Object.entries(t)) if (k === 'chapters' ? !Array.isArray(v) || v.some(c => typeof c !== 'string') : typeof v !== 'string') fail(`${k} must be ${k === 'chapters' ? 'a list of colours' : 'a string'}`);
   if (t.logo) {
@@ -87,7 +101,7 @@ function loadTheme() { // JSON with Kit.theme keys, plus logo (an SVG file, rela
     });
     delete t.logo;
   }
-  console.error(`theme: ${file}${from === '--theme' ? '' : ` (${from})`}`);
+  console.error(`theme: ${named ? `preset ${preset}` : file + (preset ? ` (preset ${preset})` : '')}${from === '--theme' ? '' : ` (${from})`}`);
   return t;
 }
 const THEME = ['check', 'still', 'gif', 'html', 'svg', 'sheet', 'mp4'].includes(cmd) ? loadTheme() : null;

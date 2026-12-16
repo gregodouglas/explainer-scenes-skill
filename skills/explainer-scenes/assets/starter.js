@@ -1,5 +1,3 @@
-Object.assign(Kit.theme, { accent: '#E0532F' });
-
 Kit.diagram({ title: 'How a *cache* saves a trip', subtitle: 'Ask the fast copy first', footer: '', size: [1200, 860], loop: 5 }, d => {
   const user = d.person(150, 400, 'hana', { name: 'Bea', role: 'visitor' });
   const app = d.box(530, 400, 250, 130, { icon: 'globe', title: 'Website', sub: 'needs a price' });

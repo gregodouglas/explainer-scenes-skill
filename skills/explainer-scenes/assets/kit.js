@@ -17,6 +17,10 @@ const theme = {
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lum = c => { const m = /^#([0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])/i.exec(String(c)); if (!m) return .2; const h = m[1].length === 3 ? [...m[1]].map(x => x + x).join('') : m[1];
+  const [r, g, b] = [0, 2, 4].map(i => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
+const isDark = () => lum(theme.bg) < .3;
+const onColor = c => 1.05 / (lum(c) + .05) >= 3 ? '#fff' : '#111827'; // white on a colour unless it is too light to read
 const ctx = document.createElement('canvas').getContext('2d');
 const measure = (str, size, weight = 500, font = theme.sans) => { ctx.font = `${weight} ${size}px ${font}`; return ctx.measureText(str).width; };
 
@@ -28,6 +32,7 @@ const ease = {
 };
 
 /* ---------- markup helpers ---------- */
+const rimmed = svg => isDark() ? `<g filter="url(#rim)">${svg}</g>` : svg; // a faint light outline so dark icons show on a dark stage
 const text = (x, y, str, o = {}) =>
   `<text x="${x}" y="${y}" font-family="${o.mono ? theme.mono : theme.sans}" font-size="${o.size || 24}" font-weight="${o.weight || 500}" fill="${o.fill || theme.ink}" text-anchor="${o.anchor || 'start'}" xml:space="preserve"${o.spacing ? ` letter-spacing="${o.spacing}"` : ''}>${o.raw ? str : esc(str)}</text>`;
 const rect = (x, y, w, h, r = 0, fill = theme.card, stroke = '', sw = 2, extra = '') =>
@@ -46,7 +51,7 @@ const fit = (str, max, size, weight, font) => { // shrink, never below 18px
 
 const KW = /^(public|private|class|return|const|let|var|function|import|from|export|if|else|for|while|def|async|await|new|resource|variable|module|FROM|RUN|COPY|CMD|EXPOSE|WORKDIR|ENV|SELECT|WHERE|INSERT|INTO|CREATE|TABLE|true|false|null|None|func|package|type|struct)$/;
 const highlight = line => {
-  const span = (c, s) => `<tspan fill="${c}">${esc(s)}</tspan>`;
+  const span = (c, s) => `<tspan fill="${isDark() ? ({ '#0F766E': '#5EEAD4', '#8A93A5': '#7D879C', '#B45309': '#FBBF24', '#A21CAF': '#F0ABFC', '#0369A1': '#7DD3FC', '#4338CA': '#A5B4FC' }[c] || c) : c}">${esc(s)}</tspan>`;
   const yml = line.match(/^(\s*(?:- )?)([\w./-]+)(:)(\s.*|)$/);
   const toks = s => s.replace(/("[^"]*"|'[^']*')|((?:#|\/\/)\s.*$)|(@?[A-Za-z_]\w*)|(\d+(?:\.\d+)*)|([\s\S])/g, (m, str, com, word, num) =>
     str ? span('#0F766E', m) : com ? span('#8A93A5', m) : num ? span('#B45309', m) : word ? (KW.test(m) ? span('#A21CAF', m) : m[0] === '@' ? span('#B45309', m) : /^[A-Z]/.test(m) ? span('#0369A1', m) : esc(m)) : esc(m));
@@ -119,8 +124,11 @@ class Scene {
     const svg = this.svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', `0 0 ${cw} ${ch}`); svg.setAttribute('xmlns', NS);
     // diagrams use a hard, faint shadow: soft blurs band and bloat a GIF
-    svg.innerHTML = diagram ? `<defs><filter id="shadow" x="-5%" y="-5%" width="110%" height="115%"><feDropShadow dx="0" dy="4" stdDeviation="0" flood-color="#1B2540" flood-opacity=".07"/></filter><filter id="lift" x="-5%" y="-5%" width="110%" height="115%"><feDropShadow dx="0" dy="3" stdDeviation="0" flood-color="#1B2540" flood-opacity=".08"/></filter>${Kit.iconDefs || ''}</defs>` + rect(0, 0, cw, ch, 0, bg || theme.bg) : `<defs><filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#1B2540" flood-opacity=".13"/></filter>
-      <filter id="lift" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#1B2540" flood-opacity=".18"/></filter>${Kit.iconDefs || ''}</defs>`
+    const dk = isDark(), sh = dk ? '#000' : '#1B2540', so = o => dk ? Math.min(.6, o * 4.5) : o; // on a dark stage a shadow needs to be black and stronger to show
+    const rim = dk ? '<filter id="rim" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="dilate" radius="2.5" result="d"/><feFlood flood-color="#fff" flood-opacity=".22"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>' : '';
+    const icons = (typeof Kit.iconDefs === 'function' ? Kit.iconDefs(dk) : Kit.iconDefs || '') + rim;
+    svg.innerHTML = diagram ? `<defs><filter id="shadow" x="-5%" y="-5%" width="110%" height="115%"><feDropShadow dx="0" dy="4" stdDeviation="0" flood-color="${sh}" flood-opacity="${so(.07)}"/></filter><filter id="lift" x="-5%" y="-5%" width="110%" height="115%"><feDropShadow dx="0" dy="3" stdDeviation="0" flood-color="${sh}" flood-opacity="${so(.08)}"/></filter>${icons}</defs>` + rect(0, 0, cw, ch, 0, bg || theme.bg) : `<defs><filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="${sh}" flood-opacity="${so(.13)}"/></filter>
+      <filter id="lift" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="${sh}" flood-opacity="${so(.18)}"/></filter>${icons}</defs>`
       + rect(0, 0, W, H, 0, bg || theme.bg);
     for (const l of ['zones', 'links', 'packets', 'nodes', 'top']) svg.appendChild(this.layers[l] = document.createElementNS(NS, 'g'));
     if (diagram) {
@@ -144,9 +152,9 @@ class Scene {
     const c = theme.chapters[(n - 1) % theme.chapters.length], lw = measure(label, 24, 700);
     const dots = 34 + (total - 1) * 17, w = 70 + lw + 22 + dots + 24, right = W - 112 - (theme.brand ? 108 : 0);
     let x = -w + 70 + lw + 22, d = '';
-    for (let i = 1; i <= total; i++) { const dw = i === n ? 34 : 10; d += rect(x, -5, dw, 10, 5, i === n ? c : i < n ? theme.chapters[(i - 1) % theme.chapters.length] + '66' : '#DDE2EA'); x += dw + 7; }
+    for (let i = 1; i <= total; i++) { const dw = i === n ? 34 : 10; d += rect(x, -5, dw, 10, 5, i === n ? c : i < n ? theme.chapters[(i - 1) % theme.chapters.length] + '66' : theme.line); x += dw + 7; }
     return new Node(this, right, 118, rect(-w, -30, w, 60, 30, theme.card, theme.line, 2, 'filter="url(#lift)"') + `<circle cx="${-w + 32}" r="21" fill="${c}"/>`
-      + text(-w + 32, 7.5, n, { size: 21, weight: 800, fill: '#fff', anchor: 'middle' }) + text(-w + 66, 8, label, { size: 24, weight: 700, fill: c }) + d, { x: -w, y: -30, w, h: 60 }, { layer: 'top' });
+      + text(-w + 32, 7.5, n, { size: 21, weight: 800, fill: onColor(c), anchor: 'middle' }) + text(-w + 66, 8, label, { size: 24, weight: 700, fill: c }) + d, { x: -w, y: -30, w, h: 60 }, { layer: 'top' });
   }
   node(x, y, svg, w, h, opts) { return new Node(this, x, y, svg, { x: -w / 2, y: -h / 2, w, h }, opts); }
   cue(t, say) { this.cues.push({ t, say }); return this; }
@@ -166,7 +174,7 @@ class Scene {
   /* component card: icon, title, short line under it. Icon sits left, or on top with o.stack */
   box(x, y, w, h, o) {
     const c = o.color || theme.chapters[0], ic = o.icon && Kit.icons[o.icon]; if (o.icon && !ic) throw new Error(`No icon "${o.icon}"`);
-    const k = o.iconSize || (o.stack ? 62 : 54), pic = (cx, cy) => { const z = k / Math.max(ic.w * .72, ic.h); return `<g transform="translate(${cx} ${cy}) scale(${z}) translate(${-ic.w / 2} ${-ic.h / 2})">${ic.svg}</g>`; };
+    const k = o.iconSize || (o.stack ? 62 : 54), pic = (cx, cy) => { const z = k / Math.max(ic.w * .72, ic.h); return rimmed(`<g transform="translate(${cx} ${cy}) scale(${z}) translate(${-ic.w / 2} ${-ic.h / 2})">${ic.svg}</g>`); };
     const subs = o.sub ? String(o.sub).split('\n') : [], th = 28 + subs.length * 27, iw = ic ? k * 1.35 : 0;
     let s = rect(-w / 2, -h / 2, w, h, 16, o.fill || theme.card, c, 2.5, 'filter="url(#shadow)"'), tx = 0, ty = -th / 2, anchor = 'middle', room = w - 32;
     if (ic && o.stack) { const all = k + 12 + th; s += pic(0, -all / 2 + k / 2); ty = -all / 2 + k + 12; }
@@ -178,7 +186,7 @@ class Scene {
     subs.forEach((l, i) => s += text(tx, ty + 51 + i * 27, l, { size: fit(l, room, 20, 500, theme.sans), fill: theme.muted, anchor }));
     return this.node(x, y, s, w, h);
   }
-  badge(x, y, n, color = theme.accent) { return this.node(x, y, `<circle r="19" fill="${color}"/>` + text(0, 7.5, n, { size: 21, weight: 800, fill: '#fff', anchor: 'middle' }), 38, 38, { layer: 'top' }); }
+  badge(x, y, n, color = theme.accent) { return this.node(x, y, `<circle r="19" fill="${color}"/>` + text(0, 7.5, n, { size: 21, weight: 800, fill: onColor(color), anchor: 'middle' }), 38, 38, { layer: 'top' }); }
   /* Walk a dot through links in order, once per loop, pulsing each step's label and target. */
   sequence(links, o = {}) {
     const a = o.start ?? .2, each = (this.duration - a - .3) / links.length;
@@ -244,7 +252,7 @@ class Scene {
   icon(name, x, y, o = {}) {
     const ic = Kit.icons[name]; if (!ic) throw new Error(`No icon "${name}". Available: ${Object.keys(Kit.icons).join(', ')}`);
     const k = (o.size || ic.w) / ic.w, w = ic.w * k, h = ic.h * k, lw = o.label ? measure(o.label, 25, 600, theme.mono) : 0, sub = o.sub ? measure(o.sub, 20, 500, theme.mono) : 0;
-    const svg = `<g transform="scale(${k}) translate(${-ic.w / 2} ${-ic.h / 2})">${ic.svg}</g>`
+    const svg = rimmed(`<g transform="scale(${k}) translate(${-ic.w / 2} ${-ic.h / 2})">${ic.svg}</g>`)
       + (o.label ? text(0, h / 2 + 42, o.label, { size: 25, weight: 600, mono: true, anchor: 'middle' }) : '') + (o.sub ? text(0, h / 2 + 72, o.sub, { size: 20, mono: true, fill: theme.muted, anchor: 'middle' }) : '');
     const fw = Math.max(w, lw, sub), fh = h + (o.label ? 50 : 0) + (o.sub ? 30 : 0);
     return this.node(x, y, svg, w, h, { full: { x: -fw / 2, y: -h / 2, w: fw, h: fh } });
@@ -254,7 +262,7 @@ class Scene {
     const ic = icon && Kit.icons[icon], s = size * .58;
     const inner = ic ? (k => `<g transform="scale(${k}) translate(${-ic.w / 2} ${-ic.h / 2})">${ic.svg}</g>`)(s / Math.max(ic.w, ic.h)) : `<g transform="scale(${s / viewBox}) translate(${-viewBox / 2} ${-viewBox / 2})">${svg || ''}</g>`;
     const lw = label ? measure(label, 24, 600, theme.mono) : 0, fw = Math.max(size, lw);
-    return this.node(x, y, rect(-size / 2, -size / 2, size, size, size * .24, '#fff', theme.line, 2, 'filter="url(#lift)"') + inner + (label ? text(0, size / 2 + 40, label, { size: 24, weight: 600, mono: true, anchor: 'middle' }) : ''), size, size,
+    return this.node(x, y, rect(-size / 2, -size / 2, size, size, size * .24, theme.card, theme.line, 2, 'filter="url(#lift)"') + rimmed(inner) + (label ? text(0, size / 2 + 40, label, { size: 24, weight: 600, mono: true, anchor: 'middle' }) : ''), size, size,
       { full: { x: -fw / 2, y: -size / 2, w: fw, h: size + (label ? 48 : 0) } });
   }
   person(x, y, look, o = {}) {
@@ -265,8 +273,8 @@ class Scene {
   /* titled environment / cluster / network boundary. Drawn behind nodes. */
   zone(x, y, w, h, o = {}) {
     const c = o.color || theme.chapters[1], solid = o.solid;
-    const svg = solid ? card(w, h, 18) + topBar(w, h, 58, 18, c) + text(-w / 2 + 24, -h / 2 + 38, o.title || '', { size: 25, weight: 800, fill: '#fff' }) + text(w / 2 - 24, -h / 2 + 37, o.note || '', { size: 21, mono: true, fill: '#fff', anchor: 'end' })
-      : rect(-w / 2, -h / 2, w, h, 18, c + '0D', c, 2.5, o.dashed ? 'stroke-dasharray="10 9"' : '') + text(o.titleAt != null ? o.titleAt - x : o.titleAlign === 'center' ? 0 : -w / 2 + 24, -h / 2 + 40, o.title || '', { size: 23, weight: 600, mono: true, fill: c, anchor: o.titleAt != null || o.titleAlign === 'center' ? 'middle' : 'start' }) + text(w / 2 - 24, -h / 2 + 40, o.note || '', { size: 20, mono: true, fill: theme.muted, anchor: 'end' });
+    const svg = solid ? card(w, h, 18) + topBar(w, h, 58, 18, c) + text(-w / 2 + 24, -h / 2 + 38, o.title || '', { size: 25, weight: 800, fill: onColor(c) }) + text(w / 2 - 24, -h / 2 + 37, o.note || '', { size: 21, mono: true, fill: onColor(c), anchor: 'end' })
+      : rect(-w / 2, -h / 2, w, h, 18, c + (isDark() ? '1A' : '0D'), c, 2.5, o.dashed ? 'stroke-dasharray="10 9"' : '') + text(o.titleAt != null ? o.titleAt - x : o.titleAlign === 'center' ? 0 : -w / 2 + 24, -h / 2 + 40, o.title || '', { size: 23, weight: 600, mono: true, fill: c, anchor: o.titleAt != null || o.titleAlign === 'center' ? 'middle' : 'start' }) + text(w / 2 - 24, -h / 2 + 40, o.note || '', { size: 20, mono: true, fill: theme.muted, anchor: 'end' });
     const z = this.node(x, y, svg, w, h, { layer: 'zones', container: true }), L = x - w / 2, T = y - h / 2;
     z.zone = { l: L, t: T, r: L + w, b: T + h, title: o.title || '' };
     const tw = o.title ? measure(o.title, 23, 600, theme.mono) : 0;
@@ -277,9 +285,9 @@ class Scene {
   }
   /* app window. body: {table:{cols,rows}} | {files:[[kind,name,note]], head} | {svg} ; sidebar:{title,items} */
   browser(x, y, w, h, o = {}) {
-    const L = -w / 2, T = -h / 2, bar = 60; let s = card(w, h, 20) + topBar(w, h, bar, 20, '#EDF0F5');
+    const L = -w / 2, T = -h / 2, bar = 60; let s = card(w, h, 20) + topBar(w, h, bar, 20, theme.soft);
     ['#EF6A5E', '#F4BE4F', '#61C554'].forEach((c, i) => s += `<circle cx="${L + 32 + i * 26}" cy="${T + 30}" r="8" fill="${c}"/>`);
-    if (o.url) s += rect(L + 122, T + 11, Math.min(w - 150, measure(o.url, 20, 500, theme.mono) + 44), 38, 19, '#fff') + text(L + 144, T + 37, o.url, { size: 20, mono: true, fill: '#3B4355' });
+    if (o.url) s += rect(L + 122, T + 11, Math.min(w - 150, measure(o.url, 20, 500, theme.mono) + 44), 38, 19, theme.card) + text(L + 144, T + 37, o.url, { size: 20, mono: true, fill: theme.muted });
     let bx = L + 28, bw = w - 56, by = T + bar;
     if (o.sidebar) {
       const sw = 170; s += `<path d="M${L + 1} ${by}h${sw}v${h - bar - 1}h${-(sw - 19)}a19 19 0 0 1 -19 -19z" fill="${theme.navy}"/>` + text(L + 22, by + 46, o.sidebar.title, { size: fit(o.sidebar.title, sw - 36, 25, 800, theme.sans), weight: 800, fill: '#fff' });
@@ -300,10 +308,10 @@ class Scene {
         r.forEach((c, i) => {
           const cy = rh / 2 + 8, cw = bw * ws[i] / tot - 14;
           if (c && c.pill) g += pillSvg(xs[i], rh / 2, c.pill, c.tone, 19).svg;
-          else if (c && c.icon) g += (c.icon === 'dir' ? `<path d="M${xs[i]} ${rh / 2 - 9}q0-3 3-3h7l4 4h10q3 0 3 3v14q0 3-3 3h-21q-3 0-3-3z" fill="#6AA5F2"/>` : `<path d="M${xs[i] + 4} ${rh / 2 - 13}h11l7 7v19h-18z" fill="none" stroke="#6B7486" stroke-width="2.2" stroke-linejoin="round"/>`) + text(xs[i] + 40, cy, c.t, { size: 23, weight: 600 });
+          else if (c && c.icon) g += (c.icon === 'dir' ? `<path d="M${xs[i]} ${rh / 2 - 9}q0-3 3-3h7l4 4h10q3 0 3 3v14q0 3-3 3h-21q-3 0-3-3z" fill="#6AA5F2"/>` : `<path d="M${xs[i] + 4} ${rh / 2 - 13}h11l7 7v19h-18z" fill="none" stroke="${theme.muted}" stroke-width="2.2" stroke-linejoin="round"/>`) + text(xs[i] + 40, cy, c.t, { size: 23, weight: 600 });
           else { const str = c && c.muted !== undefined ? c.muted : String(c), mono = /^[$#]?[A-Z0-9][A-Z0-9.,:-]*\d/.test(str); g += text(xs[i], cy, str, { size: fit(str, cw, 22, 500, mono ? theme.mono : theme.sans), mono, fill: c && c.muted !== undefined ? theme.muted : theme.ink }); }
         });
-        rows.push([y0 + j * rh, g + rect(bx, rh - 1, bw, 1.5, 0, '#E8EBF1')]);
+        rows.push([y0 + j * rh, g + rect(bx, rh - 1, bw, 1.5, 0, theme.line)]);
       });
     }
     if (o.svg) s += o.svg;
@@ -337,8 +345,8 @@ class Scene {
   /* code file. Lines starting "+ " or "- " are drawn as a diff when o.diff is true. */
   code(x, y, w, o) {
     const size = o.size || 23, lh = size * 1.6, h = 66 + lh * o.lines.length + 22, L = -w / 2, T = -h / 2, f = 26;
-    let s = `<path d="M${L + 10} ${T}H${w / 2 - f}L${w / 2} ${T + f}V${h / 2 - 10}q0 10-10 10H${L + 10}q-10 0-10-10V${T + 10}q0-10 10-10z" fill="#fff" stroke="${theme.line}" stroke-width="2" filter="url(#shadow)"/><path d="M${w / 2 - f} ${T}v${f - 6}q0 6 6 6h${f - 6}z" fill="#DCE2EC"/>`
-      + text(L + 26, T + 40, o.file, { size: 22, weight: 700, mono: true, fill: theme.accent }) + rect(L + 26, T + 56, w - 52, 2, 0, '#E8EBF1');
+    let s = `<path d="M${L + 10} ${T}H${w / 2 - f}L${w / 2} ${T + f}V${h / 2 - 10}q0 10-10 10H${L + 10}q-10 0-10-10V${T + 10}q0-10 10-10z" fill="${theme.card}" stroke="${theme.line}" stroke-width="2" filter="url(#shadow)"/><path d="M${w / 2 - f} ${T}v${f - 6}q0 6 6 6h${f - 6}z" fill="${theme.line}"/>`
+      + text(L + 26, T + 40, o.file, { size: 22, weight: 700, mono: true, fill: theme.accent }) + rect(L + 26, T + 56, w - 52, 2, 0, theme.line);
     o.lines.forEach((ln, i) => {
       const ly = T + 66 + lh * (i + .75), add = o.diff && ln[0] === '+', del = o.diff && ln[0] === '-'; if (add || del) s += rect(L + 2, ly - lh * .72, w - 4, lh, 0, add ? theme.okBg : theme.badBg);
       const lw = measure(ln, size, 500, theme.mono); if (lw > w - 48) this.warn(`code line is ${Math.ceil(lw - w + 48)}px too wide: "${ln}"`);
@@ -401,7 +409,7 @@ class Scene {
       const m0 = at(clamp(la - .02, 0, 1)), m1 = at(clamp(la + .02, 0, 1)), vert = Math.abs(m1.x - m0.x) < Math.abs(m1.y - m0.y), auto = (o.shift || o.shiftFrom || o.shiftTo) && !o.bend && o.labelDx == null && o.labelDy == null;
       const sideOf = o.labelSide || (auto && vert && ls.length ? (m.x < (A.cx + B.cx) / 2 ? 'left' : 'right') : null), dy = o.labelDy ?? (auto && !vert ? (m.y < (A.cy + B.cy) / 2 ? -26 : 26) : 0);
       const flip = sideOf === 'left' && o.step, cxStep = flip ? bw / 2 - 19 : -bw / 2 + 19, tx = -bw / 2 + (o.step && !flip ? 47 : 12);
-      const svg = (ls.length ? rect(-bw / 2, -bh / 2, bw, bh, 19, '#fff', theme.line, 1.5) : '') + (o.step ? `<circle cx="${cxStep}" r="19" fill="${o.stepColor || theme.accent}"/>` + text(cxStep, 7.5, o.step, { size: 21, weight: 800, fill: '#fff', anchor: 'middle' }) : '')
+      const svg = (ls.length ? rect(-bw / 2, -bh / 2, bw, bh, 19, theme.card, theme.line, 1.5) : '') + (o.step ? `<circle cx="${cxStep}" r="19" fill="${o.stepColor || theme.accent}"/>` + text(cxStep, 7.5, o.step, { size: 21, weight: 800, fill: onColor(o.stepColor || theme.accent), anchor: 'middle' }) : '')
         + ls.map((l, i) => text(tx, -ls.length * 13 + i * 26 + 20, l, { size: fs, weight: 600 })).join('');
       const dx = o.labelDx ?? (sideOf ? (sideOf === 'right' ? 1 : -1) * (o.step ? bw / 2 - 19 : bw / 2 + 10) : 0); // the badge sits on the line, the words to that side
       nd.tag = this.node(m.x + dx, m.y + dy, svg, bw, bh, { layer: 'top', tagOf: nd });
@@ -412,7 +420,7 @@ class Scene {
     /* send(t): a dot travels the path. o: {dur, from, to, color, label, back} */
     nd.send = (t, so = {}) => {
       const col = so.color || theme.chapters[1], lw = so.label ? measure(so.label, 20, 700, theme.mono) + 28 : 0;
-      const dot = new Node(this, 0, 0, so.label ? rect(-lw / 2, -19, lw, 38, 19, col) + text(0, 7, so.label, { size: 20, weight: 700, mono: true, fill: '#fff', anchor: 'middle' }) : `<circle r="19" fill="${col}" opacity=".2"/><circle r="12" fill="${col}"/>`, { x: 0, y: 0, w: 0, h: 0 }, { layer: so.label ? 'top' : 'packets', link: true }); // a labelled dot passes over step badges, not under
+      const dot = new Node(this, 0, 0, so.label ? rect(-lw / 2, -19, lw, 38, 19, col) + text(0, 7, so.label, { size: 20, weight: 700, mono: true, fill: onColor(col), anchor: 'middle' }) : `<circle r="19" fill="${col}" opacity=".2"/><circle r="12" fill="${col}"/>`, { x: 0, y: 0, w: 0, h: 0 }, { layer: so.label ? 'top' : 'packets', link: true }); // a labelled dot passes over step badges, not under
       const dur = so.dur || 1.1, f0 = so.from ?? (so.back ? 1 : 0), f1 = so.to ?? (so.back ? 0 : 1), pos = new Node(this, 0, 0, '', {}, { parent: dot.el, child: true });
       pos.set('f', t, dur, f0, f1); dot.set('o', t, .12, 0, 1, 'linear'); if (!so.stay) dot.set('o', t + dur - .1, .12, 1, 0, 'linear');
       const base = dot.apply.bind(dot); dot.apply = tt => { const pt = at(pos.val('f', tt, f0)); dot.x = pt.x; dot.y = pt.y; return base(tt); };
@@ -542,7 +550,7 @@ class Scene {
 }
 
 const defs = [];
-window.Kit = { theme, text, rect, measure, esc, W, H, scene: (opts, build) => defs.push([opts, build]), defs,
+window.Kit = { theme, text, rect, measure, esc, W, H, isDark, onColor, scene: (opts, build) => defs.push([opts, build]), defs,
   /* one looping picture. opts: {title, subtitle, footer, size:[w,h], loop: seconds} */
   diagram: (opts, build) => defs.push([{ size: [1200, 1200], ...opts, duration: opts.loop || 4, diagram: true }, build]),
   async load() {

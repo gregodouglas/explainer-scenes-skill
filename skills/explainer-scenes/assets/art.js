@@ -1,7 +1,7 @@
 /* Original artwork: shaded icons, avatars, road gate. Each icon is {w,h,svg} drawn from 0,0. */
 (() => {
 const g = (id, a, b, v = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${v ? 0 : 1}" y2="${v ? 1 : 0}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
-Kit.iconDefs = g('steel', '#F2F5F9', '#AEB8C8') + g('steelH', '#C3CCDA', '#EEF2F7', 0) + g('dark', '#364159', '#151B2B') + g('screen', '#3C4C6B', '#1D2740') + g('gold', '#FFD777', '#D9901A') + g('blue', '#6EA8FF', '#2F65DB')
+Kit.iconDefs = dark => g('steel', '#F2F5F9', '#AEB8C8') + g('steelH', '#C3CCDA', '#EEF2F7', 0) + (dark ? g('dark', '#4A5774', '#262F45') + g('screen', '#4A5D82', '#28344F') : g('dark', '#364159', '#151B2B') + g('screen', '#3C4C6B', '#1D2740')) + g('gold', '#FFD777', '#D9901A') + g('blue', '#6EA8FF', '#2F65DB')
   + g('teal', '#4FD1BF', '#0F8A7E') + g('coral', '#FF9A76', '#DB4E2B') + g('violet', '#AE8CFA', '#6D3FD6') + g('green', '#6BD991', '#1F9A50') + g('paper', '#FFFFFF', '#E6EBF3') + g('cloudg', '#FFFFFF', '#C7D6EE') + g('wood', '#E9B77B', '#C0803F') + g('wood2', '#D59C5B', '#A66A2F');
 const led = (x, y, c = '#4ADE80') => `<circle cx="${x}" cy="${y}" r="3.4" fill="${c}"/>`;
 const disk = y => `<path d="M6 ${y}v30c0 11 24 19 54 19s54-8 54-19v-30z" fill="url(#steelH)"/><ellipse cx="60" cy="${y}" rx="54" ry="18" fill="#F7F9FC" stroke="#C2CBD9" stroke-width="1.5"/>${led(98, y + 28)}<rect x="22" y="${y + 24}" width="22" height="5" rx="2.5" fill="#8793A8"/>`;

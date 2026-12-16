@@ -41,10 +41,21 @@ All notable changes to this project are documented here. The format follows
 - A dot with a label (`send(t, { label })`) draws above step badges instead of sliding under them.
 - `d.text` with `mono: true` wraps by the mono font's widths (it measured the sans font, so mono lines ran past their
   width), and `check` reports a word too long to wrap, with the width that fits.
+- Colour presets: `paper` and `slate` (light), `midnight` and `graphite` (dark), in `assets/themes/`. Use one with
+  `--theme midnight` or `SCENES_THEME=midnight`, or start a theme file from one with `"preset": "midnight"` and
+  override keys on top. Shown in the README.
+- Dark stages work: text on badges, step numbers, dots and solid zone headers is white or near-black by contrast with
+  the fill; icons get a faint light outline and lighter dark metals; shadows turn black and stronger; zone tints are
+  stronger; link labels, tiles, windows and code cards take `theme.card`, `soft` and `line` instead of white; code
+  colours switch to a dark palette. `Kit.isDark()` and `Kit.onColor(c)` are exported.
 - `tests/cold/`: cold-test evals. `run.sh <codex|claude>` gives a fresh agent each fixed prompt (`cdn`, `webhook`,
   and a `refine` task with a fixture) and `score.mjs` scores it from the transcript and a re-run of `check`:
   real CLI or improvised renderer, check rounds, final check, GIF size, per-prompt expectations, objects moved,
   whether it looked at the still and said so, time and cost. Harness errors are reported apart from skill failures.
+
+### Fixed
+
+- The starter no longer set `Kit.theme.accent`, which overrode the accent of any theme file.
 
 ## [0.1.0] - 2026-12-15
 
@@ -67,6 +78,7 @@ First release.
 - `tests/run.sh`, CI on Ubuntu, `install.sh`, Claude Code plugin manifest.
 
 ### Changed
+
 
 - Runtime errors in a diagram file name its line and column (`file.js:3:32`); syntax errors print the message as well
   as the line.

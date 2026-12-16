@@ -87,4 +87,4 @@ For a deliberate overlap, such as a check badge on a tile, set `badge.over = til
 
 ## Colours
 
-`Kit.theme`: accent ink muted line card bg road navy, ok warn bad info (and `okBg` etc.), `chapters[]`, `brand` (SVG for the logo box), `footer`. A theme file (`scenes-theme.json`, `--theme`, `SCENES_THEME`) sets the same keys, with `logo` naming an SVG file in place of `brand`.
+`Kit.theme`: accent ink muted line card bg road navy, ok warn bad info (and `okBg` etc.), `chapters[]`, `brand` (SVG for the logo box), `footer`. A theme file (`scenes-theme.json`, `--theme`, `SCENES_THEME`) sets the same keys, with `logo` naming an SVG file in place of `brand`, and `preset` (`paper`, `slate`, `midnight`, `graphite`) to start from a built-in scheme. `Kit.isDark()` says whether the stage is dark; `Kit.onColor(c)` gives white or near-black text for a fill of colour `c`.

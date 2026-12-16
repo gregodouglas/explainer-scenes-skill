@@ -161,13 +161,31 @@ node $S gif my-diagram.js -o my-diagram.gif --width 800
 node $S html my-diagram.js -o my-diagram.html     # offline player, sharp at any size
 ```
 
+### Colour schemes
+
+Four built-in presets, two light and two dark, on top of the default. Pick one per run, or for a whole folder:
+
+```bash
+node $S gif my-diagram.js --theme midnight        # one run
+SCENES_THEME=graphite node $S still my-diagram.js # this shell
+```
+
+<p align="center">
+  <img src="docs/img/presets.png" width="720" alt="The same cache diagram in the four presets: paper (warm light), slate (cool light), midnight (dark navy) and graphite (dark grey)">
+  <br>
+  <sub><code>paper</code> and <code>slate</code> (top), <code>midnight</code> and <code>graphite</code> (bottom).</sub>
+</p>
+
+On a dark preset, text on coloured badges and panel headers switches to dark when the colour is light, icons get a
+faint outline, and shadows turn black so they still show.
+
 ### House style
 
 Put a `scenes-theme.json` beside your diagrams (or pass `--theme`, or set `SCENES_THEME`) and every diagram gets your
-colours, logo and footer with no code:
+colours, logo and footer with no code. Start from a preset and change what you like:
 
 ```json
-{ "accent": "#0E7490", "logo": "logo.svg", "footer": "example.com · engineering newsletter" }
+{ "preset": "midnight", "accent": "#22D3EE", "logo": "logo.svg", "footer": "example.com · engineering newsletter" }
 ```
 
 ## How it's tested
