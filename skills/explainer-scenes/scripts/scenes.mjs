@@ -38,7 +38,7 @@ const BLOCKED = 'The browser was found but could not start. An agent sandbox usu
 function browserStarts(chrome) { // a real launch: finding the binary is not enough inside a sandbox
   const dir = mkdtempSync(join(tmpdir(), 'scenes-doctor-'));
   try { return execFileSync(chrome, ['--headless=new', `--user-data-dir=${dir}`, '--disable-gpu', '--no-first-run', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []), '--dump-dom', 'data:text/html,<p>scenes-ok</p>'], { stdio: 'pipe', timeout: 30000 }).toString().includes('scenes-ok'); }
-  catch { return false; } finally { try { rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); } catch {} }
+  catch (e) { return String(e.stdout || '').includes('scenes-ok'); } // it rendered the page, then failed to shut down cleanly: it works finally { try { rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); } catch {} }
 }
 const ffmpegVersion = () => { try { return execFileSync(FFMPEG, ['-version'], { stdio: 'pipe' }).toString().split('\n')[0]; } catch { return null; } };
 

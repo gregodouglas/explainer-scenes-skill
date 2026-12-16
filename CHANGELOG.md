@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `doctor` reported the browser BLOCKED when Chrome rendered its test page but then crashed while shutting down
+  (seen with an unusual HOME), although every render worked. It now goes by whether the page rendered.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added
