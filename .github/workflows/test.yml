@@ -34,3 +34,35 @@ jobs:
           name: renders
           path: ${{ runner.temp }}/explainer-scenes-tests/
           retention-days: 7
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Install ffmpeg
+        run: choco install ffmpeg -y --no-progress > /dev/null && echo "C:/ProgramData/chocolatey/bin" >> "$GITHUB_PATH"
+      - name: tests/run.sh
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: tests/run.sh
+      - name: install.ps1 links the skill and the linked copy works
+        shell: pwsh
+        run: |
+          ./install.ps1
+          node "$HOME\.claude\skills\explainer-scenes\scripts\scenes.mjs" doctor
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          node "$HOME\.agents\skills\explainer-scenes\scripts\scenes.mjs" --version
+      - name: Keep the renders of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: renders-windows
+          path: ${{ runner.temp }}/explainer-scenes-tests/
+          retention-days: 7

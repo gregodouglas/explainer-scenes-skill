@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Enabled by tests/run.sh. A pushed v* tag must match the version recorded at the commit it points to.
+set -euo pipefail
+while read -r lref lsha rref rsha; do
+  case "$rref" in refs/tags/v*) ;; *) continue ;; esac
+  [ "$lsha" = 0000000000000000000000000000000000000000 ] && continue # deleting a tag
+  tag="${rref#refs/tags/}"; commit="$(git rev-parse "$lsha^{commit}")"
+  at="$(git show "$commit:.claude-plugin/plugin.json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).version))')"
+  if [ "${tag#v}" != "$at" ]; then echo "pre-push: tag $tag points at a commit whose version is $at. Release with ./release.sh." >&2; exit 1; fi
+  git show "$commit:CHANGELOG.md" | grep -q "^## \[$at\]" || { echo "pre-push: CHANGELOG.md at $tag has no ## [$at] section." >&2; exit 1; }
+done

@@ -15,10 +15,11 @@ const PRESETS = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 't
 const presetNames = () => { try { return readdirSync(PRESETS).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort(); } catch { return []; } };
 const USAGE = `usage: scenes.mjs new file.js
        scenes.mjs <check|still|gif|html|svg|sheet|mp4> file.js [-o out] [--scene N] [--t S] [--fps N] [--width PX] [--audio file] [--theme file.json] [--json]
-       scenes.mjs doctor
+       scenes.mjs doctor | --version
 theme: --theme file.json, else SCENES_THEME, else scenes-theme.json beside the scene file
 colour presets: --theme <name> or "preset": "<name>" in a theme file. Names: ${presetNames().join(' ')}`;
 const NODE_OK = +process.versions.node.split('.')[0] >= 22;
+const VERSION = (() => { try { return /^\s*version:\s*"?([\w.-]+)"?\s*$/m.exec(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'SKILL.md'), 'utf8').split(/^---\s*$/m)[1] || '')[1]; } catch { return null; } })() || 'unknown';
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 const env = process.env, win = process.platform === 'win32';
 function findChrome() {
@@ -45,7 +46,9 @@ const [cmd, src, ...rest] = process.argv.slice(2);
 for (let i = 0; i < rest.length; i++) if (rest[i] === '--out') rest[i] = '-o'; // a common guess
 const opt = (k, d) => { const i = rest.indexOf(k); return i < 0 ? d : rest[i + 1]; };
 const OPTS = ['-o', '--scene', '--t', '--fps', '--width', '--audio', '--theme'], FLAGS = ['--json'];
+if (['--version', '-v', 'version'].includes(cmd)) { console.log(VERSION); process.exit(0); }
 if (cmd === 'doctor') {
+  console.log(`explainer-scenes ${VERSION}`);
   const found = findChrome(), runs = found && browserStarts(found), chrome = found && runs, ff = ffmpegVersion();
   console.log(`node    ${NODE_OK ? 'ok' : 'TOO OLD, need 22+'}  ${process.version}`);
   console.log(`browser ${chrome ? 'ok      ' + found : found ? 'BLOCKED  ' + found + '\n        ' + BLOCKED : env.CHROME ? 'MISSING  CHROME=' + env.CHROME + ' does not exist' : 'MISSING  install Chrome, Chromium or Edge, or set CHROME=/path/to/browser'}`);

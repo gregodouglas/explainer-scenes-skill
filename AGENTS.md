@@ -17,4 +17,11 @@ This repo IS the skill. The canonical content is `skills/explainer-scenes/`; eve
   `tests/guard.local` (gitignored, one regex per line) lists them; `tests/run.sh` fails if a tracked file matches.
 - macOS BSD tools: no GNU `sed -i` without `''`, no `\n` in sed replacements.
 - Commits you help write carry a `Co-Authored-By:` trailer naming the tool. Add a `CHANGELOG.md` entry under
-  Unreleased for user-visible changes.
+  Unreleased for user-visible changes; the pre-commit hook refuses a change under `skills/` without one
+  (`NO_CHANGELOG=1` for changes users won't notice).
+- Versions: `.claude-plugin/plugin.json`, the `metadata.version` in `SKILL.md` and the newest CHANGELOG release must
+  agree (`tests/version.sh`, run by `tests/run.sh` and CI). Never edit them by hand or tag by hand: `./release.sh
+  <X.Y.Z|major|minor|patch>` bumps all three, dates the changelog, runs the tests, commits, tags `vX.Y.Z` and pushes;
+  the tag's workflow publishes the GitHub release from that changelog section. Patch for fixes, minor for new
+  features or checks, major for a change that breaks existing diagram files.
+- `tests/run.sh` turns on the repo's git hooks (`core.hooksPath=.githooks`) the first time it runs in a clone.

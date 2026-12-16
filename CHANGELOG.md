@@ -50,6 +50,13 @@ All notable changes to this project are documented here. The format follows
   colours switch to a dark palette. `Kit.isDark()` and `Kit.onColor(c)` are exported.
 - A link crossing a zone's title gets a `titleAt` value that is clear of every link, or, when links cross the whole
   top of the zone, says so and suggests a shorter title or a `d.label` inside.
+- Windows: `install.ps1` links the skill with directory junctions (no admin rights), and CI runs the whole test
+  suite and the installer on Windows.
+- `scenes.mjs --version`, and `doctor` prints the version. The version lives in `SKILL.md` (`metadata.version`),
+  `plugin.json` and the changelog, and `tests/version.sh` fails when they disagree.
+- `release.sh` cuts a release (bump, changelog date, tests, commit, tag, push), and a tag workflow publishes the
+  GitHub release with that version's changelog section. Git hooks refuse a skill change without a changelog entry,
+  a hand-edited version, and a tag that doesn't match its version.
 - `tests/cold/`: cold-test evals. `run.sh <codex|claude>` gives a fresh agent each fixed prompt (`cdn`, `webhook`,
   and a `refine` task with a fixture) and `score.mjs` scores it from the transcript and a re-run of `check`:
   real CLI or improvised renderer, check rounds, final check, GIF size, per-prompt expectations, objects moved,
@@ -57,7 +64,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- The starter no longer set `Kit.theme.accent`, which overrode the accent of any theme file.
+- The starter no longer set `Kit.theme.accent`, which overrode the accent of any theme file. Its objects are spread
+  out so the first label no longer covers most of its arrow.
 
 ## [0.1.0] - 2026-12-15
 

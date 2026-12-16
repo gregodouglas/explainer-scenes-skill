@@ -1,6 +1,8 @@
 ---
 name: explainer-scenes
 description: Create and refine polished technical diagrams, animated as seamless looping GIFs for newsletters, docs and social posts, or as PNG, SVG and HTML. Covers architecture, request flows, "how X works", comparisons, pipelines, Kubernetes, networking and security diagrams with icons, people, numbered steps and flowing arrows. Use when the user asks for an animated diagram, a ByteByteGo-style or infographic-style explainer, an architecture visual, or wants an existing one changed. Also makes narrated 1920x1080 scenes as MP4.
+metadata:
+  version: "0.1.0"
 compatibility: Any agent that can write files and run shell commands. Needs Node 22+ and Chrome, Chromium or Edge; ffmpeg for GIF and MP4. No npm packages, no network.
 ---
 

@@ -89,7 +89,8 @@ wide"*, *"set the height in size to about 1080"*, *"start it by 2.85s"*. It exit
 | Chrome, Chromium or Edge | everything but `new` and `html` | found automatically on macOS, Linux and Windows, or set `CHROME` |
 | ffmpeg | `gif`, `mp4` | set `FFMPEG` if it isn't on the PATH |
 
-macOS: `brew install ffmpeg` plus any Chrome. Linux: `apt install ffmpeg chromium`. Then run
+macOS: `brew install ffmpeg` plus any Chrome. Linux: `apt install ffmpeg chromium`. Windows: `winget install Gyan.FFmpeg`
+plus Chrome or the built-in Edge. Then run
 `node skills/explainer-scenes/scripts/scenes.mjs doctor` to see what was found.
 
 > [!IMPORTANT]
@@ -117,6 +118,16 @@ git clone https://github.com/gregodouglas/explainer-scenes-skill.git
 cd explainer-scenes-skill
 ./install.sh    # links into ~/.claude/skills and ~/.agents/skills, then runs doctor
 ```
+
+On Windows, in PowerShell (directory junctions, so no admin rights or Developer Mode needed):
+
+```powershell
+git clone https://github.com/gregodouglas/explainer-scenes-skill.git
+cd explainer-scenes-skill
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+`node <skill>/scripts/scenes.mjs --version` prints the version you have; [releases](../../releases) list what changed.
 
 **For a team repository**: copy `skills/explainer-scenes/` into the repository's `.agents/skills/` (or
 `.claude/skills/` for Claude Code) and commit it.
@@ -202,7 +213,7 @@ colours, logo and footer with no code. Start from a preset and change what you l
   restarts, so diagrams use pulses, dots and gates; `check` reports anything else.
 - MP4 export of several scenes needs them all the same size; otherwise export with `--scene N`.
 - Fonts (Plus Jakarta Sans, JetBrains Mono) are bundled Latin subsets.
-- Tested on macOS and Linux. Windows paths are handled but not tested.
+- Tested on macOS, and in CI on Linux and Windows (Git Bash for the tests, PowerShell for the installer).
 
 ## Repository layout
 
@@ -216,7 +227,9 @@ docs/samples/              the README's diagrams, as source
 docs/img/                  the README's renders
 tests/run.sh               regression tests (examples, samples, exports, error messages, guards)
 tests/cold/                cold-test evals: fresh agents on fixed prompts, scored
-install.sh                 user-level install (symlinks plus doctor)
+install.sh, install.ps1    user-level install (symlinks or junctions, plus doctor)
+release.sh                 the only way to change the version: bump, changelog, test, tag, push
+.githooks/                 changelog and version guards (enabled by tests/run.sh)
 ```
 
 ## Credits

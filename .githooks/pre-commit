@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Enabled by tests/run.sh (git config core.hooksPath .githooks).
+# 1. A change to the skill needs a CHANGELOG entry: users see it. NO_CHANGELOG=1 git commit ... for changes they won't.
+# 2. Version numbers change only through ./release.sh, which sets RELEASING=1.
+set -euo pipefail
+staged="$(git diff --cached --name-only)"
+if [ -z "${RELEASING:-}" ]; then
+  ver() { git show "$1:.claude-plugin/plugin.json" 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).version)}catch{console.log("")}})'; }
+  if git rev-parse -q --verify HEAD >/dev/null && [ "$(ver HEAD)" != "$(ver '')" ]; then
+    echo "pre-commit: the version changed ($(ver HEAD) -> $(ver '')). Versions change only through ./release.sh X.Y.Z." >&2; exit 1
+  fi
+  if grep -q '^skills/' <<<"$staged" && ! grep -qx 'CHANGELOG.md' <<<"$staged" && [ -z "${NO_CHANGELOG:-}" ]; then
+    echo "pre-commit: skills/ changed but CHANGELOG.md is not in this commit. Add a line under ## [Unreleased]," >&2
+    echo "or, for a change users won't notice, commit with NO_CHANGELOG=1." >&2; exit 1
+  fi
+fi
+bash tests/version.sh >/dev/null

@@ -64,8 +64,9 @@ expect "bad --scene"    1 "--scene must be 1 to 1"            -- node "$S" still
 expect "bad command"    2 "usage"                             -- node "$S" frobnicate "$OUT/overlap.js"
 expect "browser missing" 1 "CHROME=.* does not exist"         -- env CHROME=/nonexistent node "$S" still "$OUT/starter.js"
 expect "ffmpeg missing" 1 "needs ffmpeg"                      -- env FFMPEG=/nonexistent node "$S" gif "$OUT/starter.js"
-expect "browser blocked: doctor" 1 "BLOCKED"                    -- env CHROME=/usr/bin/false node "$S" doctor
-expect "browser blocked: render" 1 "could not start.*escalation" -- env CHROME=/usr/bin/false node "$S" still "$OUT/starter.js"
+NOTBROWSER="$(node -p process.execPath)" # a real program that exits at once: a browser that cannot start, on any OS
+expect "browser blocked: doctor" 1 "BLOCKED"                    -- env CHROME="$NOTBROWSER" node "$S" doctor
+expect "browser blocked: render" 1 "could not start.*escalation" -- env CHROME="$NOTBROWSER" node "$S" still "$OUT/starter.js"
 
 echo "== message flows (lanes)"
 printf "Kit.diagram({ title: 'x', size: [1200, 700], loop: 3 }, d => {\n  const a = d.box(300, 250, 260, 100, { title: 'A' }), b = d.box(900, 250, 260, 100, { title: 'B' });\n  d.lanes([a, b]).msg(a, a, { label: 'self' });\n});\n" > "$OUT/lane-self.js"
@@ -195,6 +196,13 @@ echo "== cold-test tooling"
 bash -n "$ROOT/tests/cold/run.sh" && ok "cold run.sh parses" || bad "cold run.sh parses"
 node --check "$ROOT/tests/cold/score.mjs" && ok "cold score.mjs parses" || bad "cold score.mjs parses"
 for p in "$ROOT"/tests/cold/prompts/*/; do for f in "$p"files/*.js; do [ -e "$f" ] && expect "fixture $(basename "$f") checks clean" 0 "" -- node "$S" check "$f"; done; [ -f "$p/expect.json" ] && { node -e "JSON.parse(require('fs').readFileSync(process.argv[1]))" "$p/expect.json" && ok "$(basename "$p") expect.json parses" || bad "$(basename "$p") expect.json"; }; done
+
+echo "== version"
+expect "versions agree" 0 "^version [0-9]" -- bash "$ROOT/tests/version.sh"
+expect "--version prints it" 0 "^[0-9]+\.[0-9]+\.[0-9]+$" -- node "$S" --version
+if [ -z "${CI:-}" ] && git -C "$ROOT" rev-parse >/dev/null 2>&1 && [ "$(git -C "$ROOT" config core.hooksPath)" != .githooks ]; then
+  git -C "$ROOT" config core.hooksPath .githooks && echo "note: enabled the repo's git hooks (core.hooksPath=.githooks)"
+fi
 
 echo "== skill folder"
 fm="$(awk 'NR==1&&/^---$/{f=1;next} f&&/^---$/{exit} f' "$SKILL/SKILL.md")"
