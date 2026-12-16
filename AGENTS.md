@@ -1,7 +1,8 @@
 # Working in this repo
 
-This repo IS the skill. The canonical content is `skills/explainer-scenes/`; everything else supports it. Read
-`docs/HANDOFF.md` for the design decisions, what has been tested and what is next.
+This repo IS the skill. The canonical content is `skills/explainer-scenes/`; everything else supports it. If a local
+`docs/HANDOFF.md` exists (gitignored working notes: decisions, what has been tested, what is next), read it first;
+`CHANGELOG.md` records what changed.
 
 - Run `tests/run.sh` before committing (`QUICK=1` skips the GIF and MP4 exports). Every example must `check` clean.
 - After changing `SKILL.md`, `references/`, the kit or the CLI, run the cold tests (`tests/cold/README.md`) and compare

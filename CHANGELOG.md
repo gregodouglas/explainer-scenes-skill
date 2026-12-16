@@ -48,6 +48,8 @@ All notable changes to this project are documented here. The format follows
   the fill; icons get a faint light outline and lighter dark metals; shadows turn black and stronger; zone tints are
   stronger; link labels, tiles, windows and code cards take `theme.card`, `soft` and `line` instead of white; code
   colours switch to a dark palette. `Kit.isDark()` and `Kit.onColor(c)` are exported.
+- A link crossing a zone's title gets a `titleAt` value that is clear of every link, or, when links cross the whole
+  top of the zone, says so and suggests a shorter title or a `d.label` inside.
 - `tests/cold/`: cold-test evals. `run.sh <codex|claude>` gives a fresh agent each fixed prompt (`cdn`, `webhook`,
   and a `refine` task with a fixture) and `score.mjs` scores it from the transcript and a re-run of `check`:
   real CLI or improvised renderer, check rounds, final check, GIF size, per-prompt expectations, objects moved,

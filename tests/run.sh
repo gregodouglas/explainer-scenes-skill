@@ -170,6 +170,18 @@ Kit.diagram({ title: 'x', size: [1200, 900], loop: 3 }, d => {
   d.link(a, b, { step: 1, label: 'go' }); d.link(c, b, { step: 2, label: 'a very long label' });
 });
 EOF2
+cat > "$OUT/top.js" <<'EOF2'
+Kit.diagram({ title: 'x', size: [1200, 900], loop: 3 }, d => {
+  d.zone(600, 640, 1000, 360, { title: 'workers' });
+  [200, 1000].forEach(x => d.link(d.box(x, 680, 200, 100, { title: 'W' }), d.box(x, 260, 200, 100, { title: 'Q' })));
+});
+Kit.diagram({ title: 'x', size: [1200, 900], loop: 3 }, d => {
+  d.zone(600, 640, 1000, 360, { title: 'a long title for the worker pool' });
+  [200, 400, 600, 800, 1000].forEach(x => d.link(d.box(x, 680, 150, 100, { title: 'W' }), d.box(x, 260, 150, 100, { title: 'Q' })));
+});
+EOF2
+expect "zone title crossed: free titleAt"  1 'crosses the title of zone "workers": set titleAt: [0-9]+ \(clear' -- node "$S" check "$OUT/top.js" --scene 1
+expect "zone title crossed: no room"       1 'no titleAt is clear'  -- node "$S" check "$OUT/top.js" --scene 2
 expect "zone note crossed by a link"  1 'crosses the note of zone "cluster"' -- node "$S" check "$OUT/note.js"
 expect "label hides a short arrow"    1 "hides most of its link"            -- node "$S" check "$OUT/note.js"
 printf "Kit.diagram({ title: 'x', size: [700, 500], loop: 3 }, d => { d.text(350, 300, 200, '{user{name,orders}}x', { mono: true }); });\n" > "$OUT/mono.js"

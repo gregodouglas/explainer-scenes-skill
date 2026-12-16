@@ -11,6 +11,9 @@ Thumbs.db
 .opencode/
 .agents/
 
+# Local working notes between sessions, not part of the repo
+docs/HANDOFF.md
+
 # Private names the leak guard in tests/run.sh checks for (one ERE per line)
 tests/guard.local
 

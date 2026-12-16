@@ -167,7 +167,7 @@ Four built-in presets, two light and two dark, on top of the default. Pick one p
 
 ```bash
 node $S gif my-diagram.js --theme midnight        # one run
-SCENES_THEME=graphite node $S still my-diagram.js # this shell
+echo '{ "preset": "midnight" }' > scenes-theme.json # every diagram in this folder, every run
 ```
 
 <p align="center">

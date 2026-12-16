@@ -276,7 +276,7 @@ class Scene {
     const svg = solid ? card(w, h, 18) + topBar(w, h, 58, 18, c) + text(-w / 2 + 24, -h / 2 + 38, o.title || '', { size: 25, weight: 800, fill: onColor(c) }) + text(w / 2 - 24, -h / 2 + 37, o.note || '', { size: 21, mono: true, fill: onColor(c), anchor: 'end' })
       : rect(-w / 2, -h / 2, w, h, 18, c + (isDark() ? '1A' : '0D'), c, 2.5, o.dashed ? 'stroke-dasharray="10 9"' : '') + text(o.titleAt != null ? o.titleAt - x : o.titleAlign === 'center' ? 0 : -w / 2 + 24, -h / 2 + 40, o.title || '', { size: 23, weight: 600, mono: true, fill: c, anchor: o.titleAt != null || o.titleAlign === 'center' ? 'middle' : 'start' }) + text(w / 2 - 24, -h / 2 + 40, o.note || '', { size: 20, mono: true, fill: theme.muted, anchor: 'end' });
     const z = this.node(x, y, svg, w, h, { layer: 'zones', container: true }), L = x - w / 2, T = y - h / 2;
-    z.zone = { l: L, t: T, r: L + w, b: T + h, title: o.title || '' };
+    z.zone = { l: L, t: T, r: L + w, b: T + h, title: o.title || '', solid: !!solid };
     const tw = o.title ? measure(o.title, 23, 600, theme.mono) : 0;
     if (o.title) z.zone.head = solid ? { l: L, t: T, r: L + w, b: T + 58 } : o.titleAt != null || o.titleAlign === 'center' ? { l: (o.titleAt ?? x) - tw / 2 - 6, t: T + 14, r: (o.titleAt ?? x) + tw / 2 + 6, b: T + 52 } : { l: L + 18, t: T + 14, r: L + 30 + tw, b: T + 52 };
     if (o.note && !solid) { const nw = measure(o.note, 20, 500, theme.mono); z.zone.notes = { l: L + w - 30 - nw, t: T + 14, r: L + w - 18, b: T + 52 }; }
@@ -468,7 +468,7 @@ class Scene {
         if (!n || !n.box || !n.box.w) continue; const r = absBox(n);
         for (let i = 4; i < 57; i++) if (inside(l.at(i / 60), r, -4)) { out.push(`link ${name(l.from)} -> ${name(l.to)} passes through ${name(n)}: change from/to, or set bendAt`); break; }
       }
-      for (const z of zones) for (const [box, what] of z.zone.marks) for (let i = 1; i < 60; i++) if (inside(l.at(i / 60), box, 4)) { out.push(`link ${name(l.from)} -> ${name(l.to)} crosses ${what}: route it elsewhere (bendAt, from/to), move the zone, or set titleAt`); break; }
+      for (const z of zones) for (const [box, what] of z.zone.marks) for (let i = 1; i < 60; i++) if (inside(l.at(i / 60), box, 4)) { out.push(`link ${name(l.from)} -> ${name(l.to)} crosses ${what}: ${box === z.zone.head ? this.titleRoom(z) : 'route it elsewhere (bendAt, from/to), or move the zone'}`); break; }
       if (l.tag && !l.lane) { const N = 80, ps = Array.from({ length: N + 1 }, (_, i) => l.at(i / N)), T = l.tag, tb = { l: T.x + T.box.x, r: T.x + T.box.x + T.box.w, t: T.y + T.box.y, b: T.y + T.box.y + T.box.h };
         let len = 0, hid = 0; for (let i = 1; i <= N; i++) { const s = Math.hypot(ps[i].x - ps[i - 1].x, ps[i].y - ps[i - 1].y); len += s; if (inside(ps[i], tb, 2)) hid += s; }
         if (hid > 0 && len - hid < 50) out.push(`label ${name(T)} hides most of its link (${Math.round(len - hid)}px of a ${Math.round(len)}px arrow shows): move the objects about ${Math.ceil((60 - (len - hid)) / 10) * 10}px further apart, or shorten the label`); }
@@ -501,6 +501,16 @@ class Scene {
     if (foot) { const top = foot.y + foot.full.y, low = Math.max(...this.nodes.filter(n => !n.chrome && !n.link && !n.child && (n.full.w || n.lifeline || n.zone)).map(n => n.lifeline ? n.lifeline.bottom : n.zone ? n.zone.b : n.y + n.full.y + n.full.h));
       if (low > top - 28 && low < top + 4) out.push(`the footer is only ${Math.max(0, Math.round(top - low))}px below the picture: set the height in size to about ${Math.ceil((this.H + 40 - (top - low)) / 10) * 10}`); }
     return [...new Set(out)];
+  }
+  /* Where along a zone's top band a title would be clear of every link. */
+  titleRoom(z) {
+    const Z = z.zone, h = Z.head, tw = h.r - h.l, lo = Z.l + 18, hi = Z.r - 18, blocked = [];
+    if (Z.solid) return 'route it elsewhere (bendAt, from/to), or move the zone';
+    for (const l of this.nodes.filter(n => n.at)) for (let i = 0; i <= 160; i++) { const q = l.at(i / 160); if (q.y > h.t - 4 && q.y < h.b + 4 && q.x > lo && q.x < hi) blocked.push([q.x - 14, q.x + 14]); }
+    blocked.sort((a, b) => a[0] - b[0]); let best = [0, 0], x = lo;
+    for (const [a, b] of [...blocked, [hi, hi]]) { if (a - x > best[1] - best[0]) best = [x, a]; x = Math.max(x, b); }
+    return best[1] - best[0] >= tw + 8 ? `set titleAt: ${Math.round((best[0] + best[1]) / 2)} (clear of every link), or route the link elsewhere (bendAt, from/to)`
+      : `links cross the whole top of the zone, so no titleAt is clear: shorten the title to fit ${Math.max(0, Math.floor(best[1] - best[0] - 20))}px, or leave the zone untitled and put a d.label inside it`;
   }
   /* A loop restarts at t = 0: anything not back where it started by the end jumps. */
   seam(name) {
