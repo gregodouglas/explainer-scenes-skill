@@ -59,6 +59,15 @@ numbered steps, flowing arrows.
   `refine` PASS (one-line edit, nothing moved, looked at the still and said so, 43 s, $0.44). The Codex batch could
   not run: its workspace is out of credits.
 
+- Sonnet subagents from a Claude Code session on a subscription (2026-12-16), as a no-cost stand-in for the
+  headless runs: each got only a user-style prompt and an empty folder, then reported its commands and snags.
+  All four used the real CLI, ran `check`, looked at the still, and took 40-70 s. CDN (lanes, two groups) and
+  webhook retries (lanes): both hit `lanes.note` sitting on the middle lifeline, and neither could tell where
+  `$S` pointed. Refine: one-line edit, but the new arrow merged with step 4's and only the still showed it (the
+  paid Claude run hit the same merge). REST vs GraphQL vs gRPC panels: labels on parallel vertical arrows had no
+  room beside the lines. Each became a fix: `note({ over })`, the `$S` wording, the merged-links check,
+  `labelSide` with automatic outside labels for shifted pairs.
+
 ## Not tested
 
 - Windows at all.

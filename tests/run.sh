@@ -115,6 +115,21 @@ Kit.diagram({ title: 'x', size: [1200, 760], loop: 3 }, d => {
 EOF2
 expect "lanes: note over a party"  0 "ok$"                 -- node "$S" check "$OUT/notes.js"
 expect "lanes: note over stranger" 1 "over must be a party" -- node "$S" check "$OUT/note-stranger.js"
+cat > "$OUT/pair.js" <<'EOF2'
+Kit.diagram({ title: 'x', size: [700, 900], loop: 3 }, d => {
+  const c = d.box(350, 300, 300, 100, { title: 'Client' }), s = d.box(350, 720, 300, 100, { title: 'Server' });
+  d.link(c, s, { from: 'bottom', to: 'top', shift: -40, step: 1, label: 'GET user', labelAt: .38 });
+  d.link(c, s, { from: 'bottom', to: 'top', shift: 40, step: 2, label: 'GET orders', labelAt: .62 });
+});
+EOF2
+expect "parallel links: labels go outside" 0 "ok$" -- node "$S" check "$OUT/pair.js"
+cat > "$OUT/merge.js" <<'EOF2'
+Kit.diagram({ title: 'x', size: [1200, 900], loop: 3 }, d => {
+  const a = d.box(400, 300, 260, 100, { title: 'API' }), q = d.box(900, 500, 260, 100, { title: 'Queue' }), w = d.box(400, 700, 260, 100, { title: 'Worker' });
+  d.link(a, q, { bend: true, step: 1, label: 'put' }); d.link(q, w, { bend: true, step: 2, label: 'take' });
+});
+EOF2
+expect "links that merge are reported" 1 "run along the same line" -- node "$S" check "$OUT/merge.js"
 expect "unknown option refused"    2 'unknown option "--output"'           -- node "$S" still "$OUT/bal.js" --output "$OUT/x.png"
 
 echo "== cold-test tooling"

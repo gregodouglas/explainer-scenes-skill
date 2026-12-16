@@ -42,6 +42,8 @@ Kit.scene({ title: 'Plain *accent*', chapter: [2, 9, 'Networking'], duration: 8 
   - `bendAt: 300` puts the middle leg at x = 300 (left/right ends) or y = 300 (top/bottom ends). Use it to run a long link down an empty gutter between columns.
   - one end on a side, one on top or bottom: a single corner.
 - `step: 3, label: 'save'` puts a numbered label on the link. Move it with `labelAt` (0 to 1), `labelDx`, `labelDy`. `\n` makes two lines. Leave at least 60px more space between objects than the label is wide, or it hides the arrow.
+- `labelSide: 'left' | 'right'` puts the step badge on the line and the words to that side. Two parallel links (`shift: -40` and `shift: 40`, straight) get this on their own: a vertical pair's labels go to the outside, a horizontal pair's above and below. Stagger them with `labelAt` (.38 and .62) so they don't sit level.
+- Two links sharing a channel or the last stretch into the same side of a node read as one line; `check` reports it. Give one a different `to` side, `shift` or `bendAt`.
 - `shift` moves both ends sideways, along the side they sit on, for a request and reply pair: `link(a, b, {shift: -22})`, `link(b, a, {shift: 22})`. `shiftFrom` / `shiftTo` move one end, so several links can leave the same side. Don't shift an end that is already lined up: it moves off the straight line.
 - `speed` sets the flow in px/s (60). `still: true` stops it.
 - `.cycle({n, trips, label, color})` keeps dots moving round the loop without a seam: constant traffic.

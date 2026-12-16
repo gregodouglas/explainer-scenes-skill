@@ -21,6 +21,10 @@ All notable changes to this project are documented here. The format follows
 - `lanes.note(str, { over })`: over one party puts the note on its lifeline; over `[a, b]` spans them. With no `over`,
   a note that would cover a lifeline widens to span them all instead of sitting on the middle one.
 - `--out` works like `-o`; an unknown option is refused instead of ignored.
+- `check` reports two links that run along the same line (a shared channel or the last stretch into one side of a
+  node), which read as one arrow.
+- `labelSide: 'left' | 'right'` puts a link's step badge on the line and the words to one side. Shifted straight
+  pairs get it automatically: labels go to the outside (vertical) or above and below (horizontal).
 - Zones take `titleAt` to centre the title at an x.
 - `tests/cold/`: cold-test evals. `run.sh <codex|claude>` gives a fresh agent each fixed prompt (`cdn`, `webhook`,
   and a `refine` task with a fixture) and `score.mjs` scores it from the transcript and a re-run of `check`:

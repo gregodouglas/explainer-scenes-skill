@@ -391,10 +391,15 @@ class Scene {
       return 'p' + pr.toFixed(4);
     };
     if (o.label || o.step) {
-      const ls = o.label ? String(o.label).split('\n') : [], fs = 20, tw = Math.max(0, ...ls.map(l => measure(l, fs, 600))), bw = (o.step ? 38 : 0) + (ls.length ? tw + 24 : 0), bh = Math.max(38, ls.length * 26 + 12), m = at(o.labelAt ?? .5);
-      const svg = (ls.length ? rect(-bw / 2, -bh / 2, bw, bh, 19, '#fff', theme.line, 1.5) : '') + (o.step ? `<circle cx="${-bw / 2 + 19}" r="19" fill="${o.stepColor || theme.accent}"/>` + text(-bw / 2 + 19, 7.5, o.step, { size: 21, weight: 800, fill: '#fff', anchor: 'middle' }) : '')
-        + ls.map((l, i) => text(-bw / 2 + (o.step ? 47 : 12), -ls.length * 13 + i * 26 + 20, l, { size: fs, weight: 600 })).join('');
-      nd.tag = this.node(m.x + (o.labelDx || 0), m.y + (o.labelDy || 0), svg, bw, bh, { layer: 'top', tagOf: nd });
+      const ls = o.label ? String(o.label).split('\n') : [], fs = 20, tw = Math.max(0, ...ls.map(l => measure(l, fs, 600))), bw = (o.step ? 38 : 0) + (ls.length ? tw + 24 : 0), bh = Math.max(38, ls.length * 26 + 12), la = o.labelAt ?? .5, m = at(la);
+      // a shifted straight link has a partner beside it: keep the label off the partner, on the outside
+      const m0 = at(clamp(la - .02, 0, 1)), m1 = at(clamp(la + .02, 0, 1)), vert = Math.abs(m1.x - m0.x) < Math.abs(m1.y - m0.y), auto = (o.shift || o.shiftFrom || o.shiftTo) && !o.bend && o.labelDx == null && o.labelDy == null;
+      const sideOf = o.labelSide || (auto && vert && ls.length ? (m.x < (A.cx + B.cx) / 2 ? 'left' : 'right') : null), dy = o.labelDy ?? (auto && !vert ? (m.y < (A.cy + B.cy) / 2 ? -26 : 26) : 0);
+      const flip = sideOf === 'left' && o.step, cxStep = flip ? bw / 2 - 19 : -bw / 2 + 19, tx = -bw / 2 + (o.step && !flip ? 47 : 12);
+      const svg = (ls.length ? rect(-bw / 2, -bh / 2, bw, bh, 19, '#fff', theme.line, 1.5) : '') + (o.step ? `<circle cx="${cxStep}" r="19" fill="${o.stepColor || theme.accent}"/>` + text(cxStep, 7.5, o.step, { size: 21, weight: 800, fill: '#fff', anchor: 'middle' }) : '')
+        + ls.map((l, i) => text(tx, -ls.length * 13 + i * 26 + 20, l, { size: fs, weight: 600 })).join('');
+      const dx = o.labelDx ?? (sideOf ? (sideOf === 'right' ? 1 : -1) * (o.step ? bw / 2 - 19 : bw / 2 + 10) : 0); // the badge sits on the line, the words to that side
+      nd.tag = this.node(m.x + dx, m.y + dy, svg, bw, bh, { layer: 'top', tagOf: nd });
     }
     /* cycle(): evenly spaced dots that never stop. o: {n, trips, color, label, offset} */
     nd.cycle = (co = {}) => { const n = co.n || 1, trips = co.trips || 1; for (let i = 0; i < n; i++) { const dot = nd.send(0, { ...co, dur: .01 }), base = Node.prototype.apply; dot.tracks = {}; dot.apply = t => { const f = (t / this.duration * trips + i / n + (co.offset || 0)) % 1, pt = at(f); dot.x = pt.x; dot.y = pt.y; dot.tracks.o = [{ t: -1, dur: 0, from: 0, to: clamp(Math.min(f, 1 - f) * len / 16, 0, 1), e: 'linear' }]; return base.call(dot, t); }; } return nd; };
@@ -452,6 +457,18 @@ class Scene {
       }
       for (const z of zones) if (z.zone.head) for (let i = 1; i < 60; i++) if (inside(l.at(i / 60), z.zone.head, 4)) { out.push(`link ${name(l.from)} -> ${name(l.to)} crosses the title of zone "${z.zone.title}": route it elsewhere (bendAt, from/to) or move the zone`); break; }
     }
+    { // two links running along the same line read as one
+      const ls = this.nodes.filter(n => n.at && !n.lane), N = 120, path = l => Array.from({ length: N + 1 }, (_, i) => l.at(i / N));
+      const seg = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, k = dx || dy ? clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy), 0, 1) : 0; return Math.hypot(p.x - a.x - k * dx, p.y - a.y - k * dy); };
+      const ps = ls.map(path);
+      ls.forEach((a, i) => ls.slice(i + 1).forEach((b, j) => { const pa = ps[i], pb = ps[i + 1 + j];
+        let run = 0, best = 0;
+        for (let k = 1; k <= N; k++) { const p = pa[k];
+          let dmin = Infinity; for (let m = 0; m < N; m++) dmin = Math.min(dmin, seg(p, pb[m], pb[m + 1]));
+          if (dmin < 9) { run += Math.hypot(p.x - pa[k - 1].x, p.y - pa[k - 1].y); best = Math.max(best, run); } else run = 0; }
+        if (best > 30) out.push(`links ${name(a.from)} -> ${name(a.to)} and ${name(b.from)} -> ${name(b.to)} run along the same line for ${Math.round(best)}px and read as one: set bendAt or shift on one, or drop bend from one`);
+      }));
+    }
     for (const ln of this.nodes.filter(n => n.lifeline)) { const { x, top, bottom, of } = ln.lifeline, owner = [...of.el.querySelectorAll('text')].map(e => e.textContent.trim()).filter(Boolean)[0] || 'party';
       for (const z of zones) if (z.zone.head && x > z.zone.head.l && x < z.zone.head.r && top < z.zone.head.b && bottom > z.zone.head.t) out.push(`lifeline of "${owner}" crosses the title of zone "${z.zone.title}": use titleAt to put it between lifelines, or a shorter title`);
       for (const n of ns) { if (n === of || n.over === of || n.overLines?.has(of)) continue; const l = n.x + n.full.x, r = l + n.full.w, t = n.y + n.full.y, b = t + n.full.h;
@@ -461,10 +478,10 @@ class Scene {
       const r = { l: n.x + n.full.x, r: n.x + n.full.x + n.full.w, t: n.y + n.full.y, b: n.y + n.full.y + n.full.h };
       for (const z of zones) { const Z = z.zone, ox = Math.min(r.r, Z.r) - Math.max(r.l, Z.l), oy = Math.min(r.b, Z.b) - Math.max(r.t, Z.t);
         if (Z.head && Math.min(r.r, Z.head.r) - Math.max(r.l, Z.head.l) > 2 && Math.min(r.b, Z.head.b) - Math.max(r.t, Z.head.t) > 2) out.push(`${n.tagOf ? 'label' : 'object'} ${name(n)} covers the title of zone "${Z.title}": keep the top 60px of a zone clear`);
-        if (ox > 6 && oy > 6 && (r.l < Z.l - 2 || r.r > Z.r + 2 || r.t < Z.t - 2 || r.b > Z.b + 2)) out.push(`${n.tagOf ? 'label' : 'object'} ${name(n)} sits on the edge of zone "${Z.title}": ${n.tagOf ? 'move it into the gap with labelAt, labelDx or labelDy' : 'move it fully inside or outside'}`); }
+        if (ox > 6 && oy > 6 && (r.l < Z.l - 2 || r.r > Z.r + 2 || r.t < Z.t - 2 || r.b > Z.b + 2)) out.push(`${n.tagOf ? 'label' : 'object'} ${name(n)} sits on the edge of zone "${Z.title}": ${n.tagOf ? 'shorten it, widen the zone, or move it with labelAt, labelDx or labelDy' : 'move it fully inside or outside'}`); }
     }
     if (this.diagram) out.push(...this.balance(ns, zones));
-    return out;
+    return [...new Set(out)];
   }
   /* Empty halves: a zone whose contents use a small part of it, or a picture that sits off to one side. */
   balance(ns, zones) {
@@ -486,7 +503,7 @@ class Scene {
     const c = extent([...ns.filter(n => !n.chrome).map(R), ...zones.map(z => z.zone)], links.flatMap(pts));
     if (c) { const left = c.l, right = this.W - c.r;
       if (Math.abs(left - right) > 120) out.push(`the picture sits ${Math.round(Math.abs(left - right) / 2)}px ${left < right ? 'left' : 'right'} of centre (${Math.round(left)}px free on the left, ${Math.round(right)}px on the right): shift everything ${left < right ? 'right' : 'left'} by about ${r10(Math.abs(left - right) / 2)}`);
-      else if (Math.min(left, right) > 200) out.push(`${Math.round(Math.min(left, right))}px of empty canvas at each side: spread the objects out, or set the width in size to about ${r10(c.r - c.l + 160)}`); }
+      else if (Math.min(left, right) > 200) out.push(`${Math.round(Math.min(left, right))}px of empty canvas at each side: spread the objects out, or set the width in size to about ${r10(Math.max(c.r - c.l + 160, ...this.nodes.filter(n => n.chrome).map(n => n.full.w + 180)))} and move everything ${r10(left - 80)}px left`); }
     return out;
   }
 }
