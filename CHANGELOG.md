@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17
+
 ### Added
 
 - Whole layouts from content: `d.flow(steps, { labels })` for steps in order (a row, or a snake of rows),
