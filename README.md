@@ -61,7 +61,7 @@ with a problem count. A first draft might get:
    label 1 query @600,390 hides most of its link (29px of a 152px arrow shows): move the objects about 40px further apart, or shorten the label
    a dot on link API HTTP/2, protobuf @400,390 -> Database primary @800,390 runs from 3.2s to 4.2s, past the 4s loop, so it jumps when the GIF restarts: start it by 2.85s, shorten dur, or set loop longer
    nothing moves for 3.2s of the 4s loop, so the GIF looks frozen: set loop to about 3, or spread the motion across the loop
-   the footer is only 14px below the picture: set the height in size to about 630
+   the footer is only 14px below the picture: set the height in size to about 630, or use size: [1200, 'fit']
 5 problems: fix each one and run check again (exit code 1)
 ```
 
@@ -73,8 +73,9 @@ It looks for:
 - **Arrows**: links running behind objects, doubling back through their own ends, crossing a zone title, two links
   merging into one line, labels that hide most of a short arrow, and arrows too short to show a line.
 - **Message flows**: labels too wide for the gap between lifelines, lifelines crossing a title, objects on a lifeline.
-- **Space**: a zone mostly empty or lopsided, a picture off centre, spare canvas at the bottom, a footer crowding the
-  picture.
+- **Space**: a zone mostly empty or lopsided, spare canvas at the sides, and with a fixed height, spare canvas at the
+  bottom or a footer crowding the picture. The picture is centred for you, and `size: [1200, 'fit']` (the default)
+  fits the height to it.
 - **Motion**: anything that would jump when the GIF loops back to the start, a dot still moving at the end of the
   loop, and long stretches where nothing moves.
 

@@ -22,6 +22,8 @@ All notable changes to this project are documented here. The format follows
 - Links that leave or reach one side of an object at the same point are spread 40px apart, ordered by their other
   ends so they don't cross, and bent links heading the same way get staggered middle legs. A fan-out from a load
   balancer or a request and reply pair no longer needs `shift`. `shift: 0` pins an end.
+- `size: [1200, 'fit']`, now the default, sets a diagram's height to what it holds, with room for the footer, and
+  every diagram is centred across its width. The examples, starter and README samples use it.
 - Pattern 6 in `assets/examples/diagrams.js`: a plan over time (roadmap, migration, rollout), phases down the page
   as bands and teams across as columns, built with `d.grid` and `zone({ around })`.
 

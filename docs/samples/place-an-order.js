@@ -2,7 +2,7 @@
 // "step 3 should go to the queue, not the database". It changed that link and dropped its bend to clear a check.
 Object.assign(Kit.theme, { accent: '#0E7490' });
 
-Kit.diagram({ title: 'What happens when you *place an order*', subtitle: 'From the checkout button to the warehouse', size: [1200, 900], loop: 6 }, d => {
+Kit.diagram({ title: 'What happens when you *place an order*', subtitle: 'From the checkout button to the warehouse', size: [1200, 'fit'], loop: 6 }, d => {
   const C = Kit.theme.chapters;
   const shopper = d.person(150, 380, 'ben', { name: 'Ravi', role: 'shopper' });
   const api = d.box(520, 380, 260, 130, { icon: 'globe', title: 'Orders API', sub: 'checks the cart' });

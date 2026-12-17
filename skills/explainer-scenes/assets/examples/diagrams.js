@@ -2,7 +2,7 @@
 
 // Pattern 1: numbered flow. A dot walks the steps once per loop.
 // Arrows point from the caller: controllers, scheduler and kubelet watch the API server and write back to it.
-Kit.diagram({ title: 'What happens after *kubectl apply*?', subtitle: 'Controllers, scheduler and kubelet all work through the API server', size: [1200, 1290], loop: 9 }, d => {
+Kit.diagram({ title: 'What happens after *kubectl apply*?', subtitle: 'Controllers, scheduler and kubelet all work through the API server', size: [1200, 'fit'], loop: 9 }, d => {
   const C = Kit.theme.chapters;
   d.zone(770, 490, 740, 590, { title: 'control plane', color: C[0] });
   d.zone(600, 1045, 1080, 330, { title: 'worker node', color: C[1] });
@@ -26,7 +26,7 @@ Kit.diagram({ title: 'What happens after *kubectl apply*?', subtitle: 'Controlle
 });
 
 // Pattern 2: side-by-side comparison. Same layout in each panel, so only the behaviour differs.
-Kit.diagram({ title: 'Four ways to *share traffic*', subtitle: 'How a load balancer picks the next server', size: [1200, 1310], loop: 6 }, d => {
+Kit.diagram({ title: 'Four ways to *share traffic*', subtitle: 'How a load balancer picks the next server', size: [1200, 'fit'], loop: 6 }, d => {
   const C = Kit.theme.chapters;
   const panel = (cx, cy, color, title, note, tags, plan) => {
     d.zone(cx, cy, 525, 525, { solid: true, title, color });
@@ -44,7 +44,7 @@ Kit.diagram({ title: 'Four ways to *share traffic*', subtitle: 'How a load balan
 });
 
 // Pattern 3: layers. Full-width rows, each resting on the one below; dots show what crosses the layers.
-Kit.diagram({ title: "What's under a *container*?", subtitle: 'Each container gets a private view of one shared kernel', size: [1200, 1120], loop: 6 }, d => {
+Kit.diagram({ title: "What's under a *container*?", subtitle: 'Each container gets a private view of one shared kernel', size: [1200, 'fit'], loop: 6 }, d => {
   const C = Kit.theme.chapters;
   d.zone(600, 340, 1080, 250, { title: 'container', color: C[0], dashed: true });
   const app = d.box(340, 360, 400, 130, { icon: 'globe', title: 'Your app', sub: 'web server, port 8080' });
@@ -59,7 +59,7 @@ Kit.diagram({ title: "What's under a *container*?", subtitle: 'Each container ge
 
 // Pattern 4: message flow. Parties across the top, a lifeline under each, numbered messages down the page.
 // lanes.msg() stacks each message one row lower, so there are no y positions to work out.
-Kit.diagram({ title: 'How *Sign in with…* works', subtitle: 'OAuth 2.0 authorization code flow with PKCE', size: [1200, 1300], loop: 10 }, d => {
+Kit.diagram({ title: 'How *Sign in with…* works', subtitle: 'OAuth 2.0 authorization code flow with PKCE', size: [1200, 'fit'], loop: 10 }, d => {
   const C = Kit.theme.chapters;
   const browser = d.box(220, 250, 310, 110, { icon: 'laptop', title: 'Browser', sub: 'you' });
   const app = d.box(600, 250, 310, 110, { icon: 'globe', title: 'App', sub: 'shop.example.com', color: C[1] });
@@ -84,7 +84,7 @@ Kit.diagram({ title: 'How *Sign in with…* works', subtitle: 'OAuth 2.0 authori
 // Columns are narrow (350px), so links carry only step badges; the words go in a numbered key under each panel.
 // Arrow 1 is the request and arrow 2 the reply, so the key says what each carries: key.ask, then key.reply.
 // One event (a new message at 3s) happens in all three at once, and the dots show when each client hears of it.
-Kit.diagram({ title: 'How does the page hear about *new messages*?', subtitle: 'Polling, long polling and WebSocket, same chat app', size: [1200, 1180], loop: 8 }, d => {
+Kit.diagram({ title: 'How does the page hear about *new messages*?', subtitle: 'Polling, long polling and WebSocket, same chat app', size: [1200, 'fit'], loop: 8 }, d => {
   const C = Kit.theme.chapters, news = 3;
   const panel = (cx, color, title, key, note, verdict, tone, play) => {
     d.zone(cx, 655, 350, 930, { solid: true, title, color });
@@ -120,7 +120,7 @@ Kit.diagram({ title: 'How does the page hear about *new messages*?', subtitle: '
 // tracks run across as columns, so a row is "what happens in this phase" and a column is "what this team does".
 // d.grid places every box, so the columns line up and the boxes share one size; zone({ around }) fits each band to
 // its boxes. A dot walks the timeline on the left, and each phase's boxes pulse as it arrives.
-Kit.diagram({ title: 'Moving our apps to *Kubernetes*', subtitle: 'Four phases over a year, and what each team does in each', size: [1200, 1330], loop: 8 }, d => {
+Kit.diagram({ title: 'Moving our apps to *Kubernetes*', subtitle: 'Four phases over a year, and what each team does in each', size: [1200, 'fit'], loop: 8 }, d => {
   const C = Kit.theme.chapters;
   const tracks = ['Platform', 'App teams', 'Security'];
   const phases = [ // [phase, when, one [title, second line, icon] per track]

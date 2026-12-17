@@ -3,7 +3,7 @@
 // Edits since: canvas height raised 30px after a newer check flagged the footer.
 Object.assign(Kit.theme, { accent: '#E0532F' });
 
-Kit.diagram({ title: 'How a *CDN* serves a page', subtitle: 'Cache hit above, cache miss below', footer: 'engineering newsletter', size: [1200, 1080], loop: 9 }, d => {
+Kit.diagram({ title: 'How a *CDN* serves a page', subtitle: 'Cache hit above, cache miss below', footer: 'engineering newsletter', size: [1200, 'fit'], loop: 9 }, d => {
   const green = Kit.theme.chapters[1], blue = Kit.theme.chapters[0];
   // Panel 1: cache hit
   d.zone(600, 395, 1080, 370, { title: 'Cache hit: the edge already has it', color: green });

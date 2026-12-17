@@ -121,8 +121,9 @@ class Node {
 let uid = 0;
 class Scene {
   constructor({ title = '', subtitle = '', footer = theme.footer || '', chapter = null, duration = 8, bg, size = [W, H], diagram = false } = {}) {
-    const [cw, ch] = size;
-    Object.assign(this, { title, chapter, duration, W: cw, H: ch, diagram, nodes: [], layers: {}, cues: [], id: 's' + (uid++) });
+    if (size === 'fit') size = [1200, 'fit'];
+    const fitH = diagram && size[1] === 'fit', cw = size[0], ch = fitH ? 4000 : size[1]; // a fitted height is set once the picture is built
+    Object.assign(this, { title, chapter, duration, W: cw, H: ch, fitH, diagram, nodes: [], layers: {}, cues: [], id: 's' + (uid++) });
     const svg = this.svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', `0 0 ${cw} ${ch}`); svg.setAttribute('xmlns', NS);
     // diagrams use a hard, faint shadow: soft blurs band and bloat a GIF
@@ -132,6 +133,7 @@ class Scene {
     svg.innerHTML = diagram ? `<defs><filter id="shadow" x="-5%" y="-5%" width="110%" height="115%"><feDropShadow dx="0" dy="4" stdDeviation="0" flood-color="${sh}" flood-opacity="${so(.07)}"/></filter><filter id="lift" x="-5%" y="-5%" width="110%" height="115%"><feDropShadow dx="0" dy="3" stdDeviation="0" flood-color="${sh}" flood-opacity="${so(.08)}"/></filter>${icons}</defs>` + rect(0, 0, cw, ch, 0, bg || theme.bg) : `<defs><filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="${sh}" flood-opacity="${so(.13)}"/></filter>
       <filter id="lift" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="${sh}" flood-opacity="${so(.18)}"/></filter>${icons}</defs>`
       + rect(0, 0, W, H, 0, bg || theme.bg);
+    this.bg = svg.lastChild;
     for (const l of ['zones', 'links', 'packets', 'nodes', 'top']) svg.appendChild(this.layers[l] = document.createElementNS(NS, 'g'));
     if (diagram) {
       const m = 60, tw = cw - 2 * m - (theme.brand ? 104 : 0), plain = title.replace(/\*/g, ''), fs = fit(plain, tw, 54, 800, theme.sans);
@@ -251,9 +253,37 @@ class Scene {
     }
     for (const l of moved) l.route();
   }
+  /* The picture's extent: objects, zones, lifelines and links, leaving out the title block and footer. */
+  extent() {
+    const xs = [], ys = [], add = (l, r, t, b) => { xs.push(l, r); ys.push(t, b); };
+    for (const n of this.nodes) { if (n.chrome || n.child) continue;
+      if (n.zone) add(n.zone.l, n.zone.r, n.zone.t, n.zone.b);
+      else if (n.lifeline) add(n.lifeline.x, n.lifeline.x, n.lifeline.top, n.lifeline.bottom);
+      else if (n.route) for (let i = 0; i <= 40; i++) { const q = n.at(i / 40); add(q.x, q.x, q.y, q.y); }
+      else if (!n.link && n.full.w) add(n.x + n.full.x, n.x + n.full.x + n.full.w, n.y + n.full.y, n.y + n.full.y + n.full.h); }
+    return xs.length && { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) };
+  }
+  /* Centre the picture across the canvas, and with size: [w, 'fit'] set the height to what it holds. */
+  fit() {
+    let c = this.extent(); if (!c) return;
+    const dx = Math.round(this.W / 2 - (c.l + c.r) / 2);
+    if (Math.abs(dx) > 2 && !this.nodes.some(n => n.gateOf)) {
+      for (const n of this.nodes) { if (n.chrome || n.child || n.link) continue;
+        n.x += dx; n.sig = null;
+        if (n.zone) { const Z = n.zone; Z.l += dx; Z.r += dx; for (const [m] of Z.marks) { m.l += dx; m.r += dx; } }
+        if (n.lifeline) n.lifeline.x += dx; }
+      for (const n of this.nodes) if (n.route) n.route();
+      c = this.extent();
+    }
+    if (this.fitH) {
+      const foot = this.nodes.find(n => n.footer), H = Math.max(400, Math.ceil((c.b + (foot ? 100 : 60)) / 10) * 10);
+      this.H = H; this.svg.setAttribute('viewBox', `0 0 ${this.W} ${H}`); this.bg.setAttribute('height', H);
+      if (foot) { foot.y = H - 34; foot.sig = null; }
+    }
+  }
   /* After the picture is built: boxes of one size, or side by side in one row, get one title size and one second-line size. */
   settle() {
-    if (this.diagram) this.spread();
+    if (this.diagram) { this.spread(); this.fit(); }
     const bs = this.nodes.filter(n => n.peer), up = bs.map((_, i) => i), find = i => up[i] === i ? i : (up[i] = find(up[i]));
     const near = (a, b) => Math.abs(a - b) < 1;
     bs.forEach((a, i) => bs.forEach((b, j) => { if (j > i && near(a.peer.h, b.peer.h) && (near(a.peer.w, b.peer.w) || near(a.y, b.y))) up[find(j)] = find(i); }));
@@ -559,7 +589,7 @@ class Scene {
       for (let i = 1; i < 60; i++) { const q = l.at(i / 60); if (q.x > n.x + n.full.x && q.x < n.x + n.full.x + n.full.w && q.y > n.y + n.full.y && q.y < n.y + n.full.y + n.full.h) { out.push(`link ${name(l.from)} -> ${name(l.to)} runs behind ${name(n)}`); break; } }
     }
     if (this.diagram) { const low = Math.max(...this.nodes.filter(n => !n.link && !n.child && (n.full.w || n.lifeline)).map(n => n.lifeline ? n.lifeline.bottom : n.y + n.full.y + n.full.h)), spare = this.H - low - (this.nodes.some(n => n.footer) ? 70 : 30);
-      if (spare > 140) out.push(`${Math.round(spare)}px of empty canvas at the bottom: set the height in size to about ${Math.ceil((this.H - spare + 40) / 10) * 10}`); }
+      if (spare > 140) out.push(`${Math.round(spare)}px of empty canvas at the bottom: set the height in size to about ${Math.ceil((this.H - spare + 40) / 10) * 10}, or use size: [${this.W}, 'fit']`); }
     const zones = this.nodes.filter(n => n.zone), inside = (q, r, pad = 0) => q.x > r.l - pad && q.x < r.r + pad && q.y > r.t - pad && q.y < r.b + pad;
     const absBox = n => ({ l: n.x + n.box.x, r: n.x + n.box.x + n.box.w, t: n.y + n.box.y, b: n.y + n.box.y + n.box.h });
     for (const l of this.nodes.filter(n => n.at)) {
@@ -598,7 +628,7 @@ class Scene {
     if (this.diagram) out.push(...this.balance(ns, zones), ...this.tidy(name, zones), ...this.seam(name), ...this.idle());
     const foot = this.nodes.find(n => n.footer);
     if (foot) { const top = foot.y + foot.full.y, low = Math.max(...this.nodes.filter(n => !n.chrome && !n.link && !n.child && (n.full.w || n.lifeline || n.zone)).map(n => n.lifeline ? n.lifeline.bottom : n.zone ? n.zone.b : n.y + n.full.y + n.full.h));
-      if (low > top - 28 && low < top + 4) out.push(`the footer is only ${Math.max(0, Math.round(top - low))}px below the picture: set the height in size to about ${Math.ceil((this.H + 40 - (top - low)) / 10) * 10}`); }
+      if (low > top - 28 && low < top + 4) out.push(`the footer is only ${Math.max(0, Math.round(top - low))}px below the picture: set the height in size to about ${Math.ceil((this.H + 40 - (top - low)) / 10) * 10}, or use size: [${this.W}, 'fit']`); }
     return [...new Set(out)];
   }
   /* Near misses a reader sees at once: objects a few px out of line, boxes in a row of nearly one size, arrows too short to
@@ -688,7 +718,7 @@ class Scene {
     const c = extent([...ns.filter(n => !n.chrome).map(R), ...zones.map(z => z.zone)], links.flatMap(pts));
     if (c) { const left = c.l, right = this.W - c.r;
       if (Math.abs(left - right) > 120) out.push(`the picture sits ${Math.round(Math.abs(left - right) / 2)}px ${left < right ? 'left' : 'right'} of centre (${Math.round(left)}px free on the left, ${Math.round(right)}px on the right): shift everything ${left < right ? 'right' : 'left'} by about ${r10(Math.abs(left - right) / 2)}`);
-      else if (Math.min(left, right) > 200) out.push(`${Math.round(Math.min(left, right))}px of empty canvas at each side: spread the objects out, or set the width in size to about ${r10(Math.max(c.r - c.l + 160, ...this.nodes.filter(n => n.chrome).map(n => n.full.w + 180)))} and move everything ${r10(left - 80)}px left`); }
+      else if (Math.min(left, right) > 200) out.push(`${Math.round(Math.min(left, right))}px of empty canvas at each side: spread the objects out, or set the width in size to about ${r10(Math.max(c.r - c.l + 160, ...this.nodes.filter(n => n.chrome).map(n => n.full.w + 180)))}`); }
     return out;
   }
 }
@@ -696,7 +726,7 @@ class Scene {
 const defs = [];
 window.Kit = { theme, text, rect, measure, esc, W, H, isDark, onColor, scene: (opts, build) => defs.push([opts, build]), defs,
   /* one looping picture. opts: {title, subtitle, footer, size:[w,h], loop: seconds} */
-  diagram: (opts, build) => defs.push([{ size: [1200, 1200], ...opts, duration: opts.loop || 4, diagram: true }, build]),
+  diagram: (opts, build) => defs.push([{ size: [1200, 'fit'], ...opts, duration: opts.loop || 4, diagram: true }, build]),
   async load() {
     await Promise.all(['500 20px ', '600 20px ', '700 20px ', '800 20px '].flatMap(w => [theme.sans, theme.mono].map(f => document.fonts.load(w + f.split(',')[0]))));
     const host = document.createElement('div'); host.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden'; document.body.appendChild(host); // paths need a document to be measured

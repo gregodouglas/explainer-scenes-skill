@@ -3,9 +3,10 @@
 All `x, y` are centres, in pixels. Times are seconds from the start. Both kinds of picture use the same components.
 
 ```js
-Kit.diagram({ title: 'Plain *accent*', subtitle, footer, size: [1200, 1300], loop: 6 }, d => { ... });  // looping GIF
+Kit.diagram({ title: 'Plain *accent*', subtitle, footer, size: [1200, 'fit'], loop: 6 }, d => { ... });  // looping GIF
 ```
 The title block takes the top 160px. Keep 60px side margins. Every component returns a node, and verbs chain.
+`size: [1200, 'fit']` (the default) sets the height to what the picture holds, with room for the footer; give a number instead only for a fixed height. Every diagram is centred across its width for you, so don't shift objects to centre them.
 
 ```js
 Kit.scene({ title: 'Plain *accent*', chapter: [2, 9, 'Networking'], duration: 8 }, s => { ... });

@@ -1,5 +1,5 @@
 // The README's hero: how this skill works, drawn with this skill.
-Kit.diagram({ title: 'How *explainer-scenes* works', subtitle: 'The agent writes one small file; check renders it in Chrome and lists what to fix', size: [1200, 1180], loop: 10 }, d => {
+Kit.diagram({ title: 'How *explainer-scenes* works', subtitle: 'The agent writes one small file; check renders it in Chrome and lists what to fix', size: [1200, 'fit'], loop: 10 }, d => {
   const C = Kit.theme.chapters;
   d.zone(720, 715, 840, 300, { title: 'scenes.mjs', titleAt: 660, color: C[0] });
   const you = d.person(125, 330, 'hana', { name: 'You', role: 'plain words', size: 120 });

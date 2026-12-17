@@ -1,7 +1,7 @@
 // Made by a fresh agent (Claude Sonnet) with this skill, from one prompt:
 // "Make an animated diagram comparing REST, GraphQL and gRPC side by side (how a client fetches a user and their orders in each), for our engineering newsletter."
 // Edits since: canvas height raised 30px after a newer check flagged the footer.
-Kit.diagram({ title: 'REST vs GraphQL vs *gRPC*', subtitle: 'Fetching a user and their orders', size: [1200, 1330], loop: 8,
+Kit.diagram({ title: 'REST vs GraphQL vs *gRPC*', subtitle: 'Fetching a user and their orders', size: [1200, 'fit'], loop: 8,
   footer: 'api.example.com · engineering newsletter' }, d => {
   const C = Kit.theme.chapters;
   const panel = (cx, color, title, serverSub, calls, summary, tone) => {

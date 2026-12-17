@@ -52,13 +52,13 @@ printf '' > "$OUT/empty.js"
 printf "Kit.diagram({ title: 'x', size: [1200, 700], loop: 3 }, d => {\n  d.icon('nosuch', 300, 300);\n});\n" > "$OUT/icon.js"
 printf "// a comment\nKit.diagram({ title: 'x', size: [1200, 700], loop: 3 }, d => {\n  d.box(300, 300, 200, 100, { title: nope });\n});\n" > "$OUT/undef.js"
 printf "Kit.diagram({ title: 'x',\n" > "$OUT/syntax.js"
-printf "Kit.diagram({ title: 'x', size: [1200, 700], loop: 3 }, d => {\n  d.box(300, 300, 200, 100, { title: 'A' });\n  d.box(320, 300, 200, 100, { title: 'B' });\n  d.box(1180, 300, 200, 100, { title: 'C' });\n});\n" > "$OUT/overlap.js"
+printf "Kit.diagram({ title: 'x', size: [1200, 700], loop: 3 }, d => {\n  d.box(300, 300, 200, 100, { title: 'A' });\n  d.box(320, 300, 200, 100, { title: 'B' });\n  d.box(1400, 300, 200, 100, { title: 'C' });\n});\n" > "$OUT/overlap.js"
 expect "missing file"   2 "not found"                         -- node "$S" check "$OUT/nope.js"
 expect "empty file"     1 "no Kit.diagram"                    -- node "$S" check "$OUT/empty.js"
 expect "unknown icon"   1 'No icon "nosuch".*icon\.js:2:'     -- node "$S" check "$OUT/icon.js"
 expect "undefined name" 1 'nope is not defined.*undef\.js:3:' -- node "$S" check "$OUT/undef.js"
 expect "syntax error"   1 "SyntaxError"                       -- node "$S" check "$OUT/syntax.js"
-expect "overlap found"  1 "overlap .*A @300,300 / B"          -- node "$S" check "$OUT/overlap.js"
+expect "overlap found"  1 "overlap .*A @[0-9]+,300 / B"          -- node "$S" check "$OUT/overlap.js"
 expect "off stage found" 1 "off stage"                        -- node "$S" check "$OUT/overlap.js"
 expect "bad --scene"    1 "--scene must be 1 to 1"            -- node "$S" still "$OUT/overlap.js" --scene 4
 expect "bad command"    2 "usage"                             -- node "$S" frobnicate "$OUT/overlap.js"
@@ -89,7 +89,8 @@ Kit.diagram({ title: 'x', size: [1200, 700], loop: 3 }, d => { d.box(200, 400, 2
 Kit.diagram({ title: 'x', size: [1200, 700], loop: 3 }, d => { d.zone(600, 450, 1000, 300, { title: 'empty' }); });
 EOF2
 expect "balance: zone half empty"  1 'zone "wide" is 1000px wide but its contents use 260px: narrow it to about 360' -- node "$S" check "$OUT/bal.js" --scene 1
-expect "balance: off centre"       1 "picture sits 220px left of centre.*shift everything right by about 220" -- node "$S" check "$OUT/bal.js" --scene 2
+expect "balance: centred for you, sides too wide" 1 "290px of empty canvas at each side: spread the objects out, or set the width in size to about 780$" -- node "$S" check "$OUT/bal.js" --scene 2
+node "$S" check "$OUT/bal.js" --scene 2 | grep -q 'left of centre' && bad "picture off centre is centred" || ok "picture off centre is centred"
 expect "balance: empty zone"       1 'zone "empty" has nothing inside it'  -- node "$S" check "$OUT/bal.js" --scene 3
 expect "--out works like -o"       0 "bal-out\.png"                        -- node "$S" still "$OUT/bal.js" --scene 2 --out "$OUT/bal-out.png"
 mkdir -p "$OUT/themed"
@@ -132,7 +133,7 @@ Kit.diagram({ title: 'x', size: [700, 900], loop: 3 }, d => {
 EOF2
 expect "parallel links: labels go outside" 0 "ok$" -- node "$S" check "$OUT/pair.js"
 cat > "$OUT/merge.js" <<'EOF2'
-Kit.diagram({ title: 'x', size: [1200, 900], loop: 3 }, d => {
+Kit.diagram({ title: 'x', size: [1000, 900], loop: 3 }, d => {
   const a = d.box(400, 300, 260, 100, { title: 'API' }), q = d.box(900, 500, 260, 100, { title: 'Queue' }), w = d.box(400, 700, 260, 100, { title: 'Worker' });
   d.link(a, q, { bend: true, step: 1, label: 'put' }); d.link(q, w, { bend: true, step: 2, label: 'take' });
 });
@@ -237,7 +238,13 @@ JS
 expect "column off by a few px: snapped, not reported" 1 '' -- node "$S" check "$OUT/tidy.js"
 node "$S" check "$OUT/tidy.js" | grep -q 'off the column' && bad "snapped box still reported" || ok "snapped box not reported"
 expect "tidy svg" 0 "" -- node "$S" svg "$OUT/tidy.js" -o "$OUT/tidy.svg"
-grep -q 'translate(300.00 600.00)' "$OUT/tidy.svg" && ok "box 7px off its column lands on it" || bad "box 7px off its column lands on it"
+printf "Kit.diagram({ title: 'Snap', loop: 3 }, d => {\n  d.box(300, 300, 260, 110, { title: 'Top' }).pulse(1);\n  d.box(307, 600, 260, 110, { title: 'Below' });\n});\n" > "$OUT/snap.js"
+expect "snap svg" 0 "" -- node "$S" svg "$OUT/snap.js" -o "$OUT/snap.svg"
+xs="$(grep -oE 'translate\([0-9.]+ (300|600)\.00\)' "$OUT/snap.svg" | cut -d' ' -f1 | sort -u | wc -l | tr -d ' ')"
+expect "snap still" 0 "" -- node "$S" still "$OUT/snap.js" -o "$OUT/snap.png"
+h="$(node -e 'console.log(require("fs").readFileSync(process.argv[1]).readUInt32BE(20))' "$OUT/snap.png")"
+[ "$h" = 720 ] && ok "default size fits the height (720)" || bad "default size fits the height" "got $h"
+[ "$xs" = 1 ] && ok "box 7px off its column lands on it" || bad "box 7px off its column lands on it" "$(grep -oE 'translate\([0-9.]+ (300|600)\.00\)' "$OUT/snap.svg")"
 expect "row of nearly one width"  1 'the boxes in the row at y 300 are 260, 280 wide: give them one width'                -- node "$S" check "$OUT/tidy.js"
 expect "arrow too short"          1 'shows as an arrowhead and no line: move them about [0-9]+px further apart'           -- node "$S" check "$OUT/tidy.js"
 expect "zones overlap"            1 'zone "one" and zone "two" overlap by [0-9]+px'                                       -- node "$S" check "$OUT/tidy.js"

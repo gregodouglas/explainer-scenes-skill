@@ -1,7 +1,7 @@
 // Made by a fresh agent (Claude Sonnet) with this skill, from one prompt:
 // "Make an animated diagram of how webhook delivery with retries works, for our engineering newsletter."
 // Edits since: none.
-Kit.diagram({ title: 'How *webhook retries* work', subtitle: 'At-least-once delivery with exponential backoff', size: [1200, 1300], loop: 10 }, d => {
+Kit.diagram({ title: 'How *webhook retries* work', subtitle: 'At-least-once delivery with exponential backoff', size: [1200, 'fit'], loop: 10 }, d => {
   const C = Kit.theme.chapters;
   const sender = d.box(330, 250, 340, 110, { icon: 'server', title: 'Sender', sub: 'api.example.com' });
   const recv = d.box(870, 250, 340, 110, { icon: 'cloud', title: 'Receiver', sub: 'hooks.shop.example.net', color: C[1] });
