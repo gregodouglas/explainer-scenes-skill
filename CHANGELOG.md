@@ -8,22 +8,6 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- `d.grid({ cols, top, rowH, gap, rowGap })` places rows and columns: `d.box(g.cell(c, r), {...})` gives every box
-  in the grid one size on shared columns, and `g.at(c, r)` places icons and people by centre. `box`, `zone`,
-  `browser` and `terminal` take a cell in place of `x, y, w, h`.
-- `d.zone({ around: [objects], title })` fits a zone to its contents, with room for its title.
-- Boxes of one size, or side by side in one row, now share one title size and one second-line size, so one long
-  title no longer leaves its row in mixed sizes. `check` says when that title brings the whole row below 22px.
-- `check` reports objects a few pixels out of line with the x or y to use, boxes in a row or column of nearly one
-  size, arrows too short to show a line, zones that overlap or reach into the margin, and zone contents crowding
-  an edge or sitting off centre.
-- Objects placed within 16px of another's column or row are moved onto it, so small slips line up without a
-  `check` round. Objects lined up by an edge stay put.
-- Links that leave or reach one side of an object at the same point are spread 40px apart, ordered by their other
-  ends so they don't cross, and bent links heading the same way get staggered middle legs. A fan-out from a load
-  balancer or a request and reply pair no longer needs `shift`. `shift: 0` pins an end.
-- `size: [1200, 'fit']`, now the default, sets a diagram's height to what it holds, with room for the footer, and
-  every diagram is centred across its width. The examples, starter and README samples use it.
 - Whole layouts from content: `d.flow(steps, { labels })` for steps in order (a row, or a snake of rows),
   `d.matrix({ cols, rows, cells })` for rows by columns with titled bands and a numbered timeline, and
   `d.tiers(layers, { links })` for stacked layers with right-angle links between them. Each places every box,
@@ -31,16 +15,32 @@ All notable changes to this project are documented here. The format follows
   row as their words allow.
 - `scenes new file.js --kind flow|matrix|tiers|lanes` copies a starter built on that layout. SKILL.md opens step 2
   with a table for picking one.
+- `d.grid({ cols, top, rowH, gap, rowGap })` places rows and columns for every other shape: `d.box(g.cell(c, r), {...})`
+  gives every box in the grid one size on shared columns, and `g.at(c, r)` places icons and people by centre. `box`,
+  `zone`, `browser` and `terminal` take a cell in place of `x, y, w, h`.
+- `d.zone({ around: [objects], title })` fits a zone to its contents, with room for its title.
+- `size: [1200, 'fit']`, now the default, sets a diagram's height to what it holds, with room for the footer, and
+  every diagram is centred across its width. The examples, starters and README samples use it.
+- Objects placed within 16px of another's column or row are moved onto it, so small slips line up without a
+  `check` round. Objects lined up by an edge stay put.
+- Links that leave or reach one side of an object at the same point are spread 40px apart, ordered by their other
+  ends so they don't cross, and bent links heading the same way get staggered middle legs. A fan-out from a load
+  balancer or a request and reply pair no longer needs `shift`. `shift: 0` pins an end.
+- Boxes of one size, or side by side in one row, now share one title size and one second-line size, so one long
+  title no longer leaves its row in mixed sizes. `check` says when that title brings the whole row below 22px.
+- `check` reports boxes in a row or column of nearly one size, arrows too short to show a line, zones that overlap
+  or reach into the margin, and zone contents crowding an edge or sitting off centre.
 - Pattern 6 in `assets/examples/diagrams.js`: a plan over time (roadmap, migration, rollout), phases down the page
   as bands and teams across as columns, built with `d.matrix`.
 
 ### Changed
 
-- SKILL.md and the references tell agents to place rows and columns with `d.grid` and fit zones with
-  `zone({ around })` instead of working out positions by hand.
+- SKILL.md tells agents to pick one of the whole layouts first, and otherwise to place rows and columns with
+  `d.grid` and fit zones with `zone({ around })` instead of working out positions by hand.
 - A box without a title is an error instead of a box that says "undefined".
 - `check` measures left-aligned and centred `d.text` by its words, not its full width.
-- Patterns 1 and 5 and two README samples fixed where the new checks found small misalignments.
+- Patterns 1 and 5 and two README samples fixed where the new checks found small misalignments. README images
+  re-rendered.
 
 ## [0.3.1] - 2026-12-17
 
