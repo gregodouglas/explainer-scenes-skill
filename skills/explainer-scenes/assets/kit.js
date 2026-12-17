@@ -250,10 +250,12 @@ class Scene {
     if (!Array.isArray(steps) || steps.length < 2) throw new Error('flow needs two or more steps: d.flow([a, b, c], { labels })');
     const ss = steps.map(cellSpec), n = ss.length, labels = o.labels || [], numbered = o.numbered !== false, worded = labels.some(Boolean);
     const widest = Math.max(0, ...labels.map(l => l ? measure(l, 20, 600) + 24 + (numbered ? 38 : 0) : 0)); // a worded label sits above its arrow
-    const gap = o.gap ?? (worded ? Math.max(140, Math.ceil((widest + 50) / 10) * 10) : numbered ? 140 : 80), room = o.zone ? 66 : 0, usable = this.W - 200;
-    let c = Math.min(n, o.cols || 4); while (c > 1 && (usable - gap * (c - 1)) / c < 180) c--;
-    const w = Math.min(300, (usable - gap * (c - 1)) / c), span = c * w + gap * (c - 1), left = (this.W - span) / 2;
-    const stack = o.stack ?? (w < 260 && ss.some(s => s.icon)), rowH = o.rowH ?? fitH(ss, stack, o.iconSize);
+    const gap = o.gap ?? (worded ? Math.max(140, Math.ceil((widest + 24) / 10) * 10) : numbered ? 140 : 80), room = o.zone ? 66 : 0, usable = this.W - 160;
+    const icon = ss.some(s => s.icon), words = Math.max(...ss.map(s => Math.max(measure(s.title, 22, 700), ...String(s.sub || '').split('\n').map(l => measure(l, 18, 500))))); // the widest text, at the smallest size that reads well
+    const wAt = c => Math.min(360, (usable - gap * (c - 1)) / c), stackAt = c => o.stack ?? (icon && (wAt(c) < 260 || words + 112 > wAt(c))), needAt = c => Math.max(180, words + (stackAt(c) || !icon ? 36 : 112));
+    let c = Math.min(n, o.cols || 4); while (c > 2 && wAt(c) < needAt(c)) c--; // as many to a row as the words allow; below two, check says to shorten
+    const w = wAt(c), span = c * w + gap * (c - 1), left = (this.W - span) / 2;
+    const stack = stackAt(c), rowH = o.rowH ?? fitH(ss, stack, o.iconSize);
     const g = this.grid({ cols: c, left, right: left + span, gap, top: o.top ?? 230 + room, rowH, rowGap: o.rowGap ?? (worded ? 150 : numbered ? 110 : 80) });
     const boxes = ss.map((s, i) => { const r = Math.floor(i / c), j = i % c; return this.box(g.cell(r % 2 ? c - 1 - j : j, r), { stack, iconSize: o.iconSize || (stack ? 48 : 44), color: o.color, ...s }); });
     const links = boxes.slice(1).map((b, i) => this.link(boxes[i], b, { step: numbered ? i + 1 : undefined, label: labels[i] || undefined,
@@ -277,8 +279,9 @@ class Scene {
     ls.forEach((l, i) => {
       const y = top + i * (rowH + rowGap) + rowH / 2, k = l.items.length, w = wide(k), x0 = cx - (k * w + (k - 1) * gap(k)) / 2 + w / 2, stack = stacked(l);
       const z = this.zone(cx, y, R - L, rowH + 60, { color: color(i) }); z.band = true; out.zones.push(z); // a full-width band, however few items it holds
-      out.names.push(this.text(170, y - (l.note ? 14 : 0), 140, l.title || '', { size: 24, weight: 700, fill: color(i), align: 'left' }));
-      if (l.note) out.names.push(this.text(170, y + 22, 140, l.note, { size: 19, align: 'left' }));
+      const nm = this.text(170, y, 140, l.title || '', { size: 24, weight: 700, fill: color(i), align: 'left' }), nt = l.note ? this.text(170, y, 140, l.note, { size: 19, align: 'left' }) : null;
+      if (nt) { const all = nm.box.h + 4 + nt.box.h; nm.y = y - all / 2 + nm.box.h / 2; nt.y = y + all / 2 - nt.box.h / 2; } // name above note, both measured, centred on the band
+      out.names.push(nm, ...(nt ? [nt] : []));
       out.boxes.push(l.items.map((s, j) => this.box(x0 + j * (w + gap(k)), y, w, rowH, { stack, iconSize: o.iconSize || (stack ? 48 : 44), color: color(i), ...s })));
     });
     out.get = finder(out.boxes.flat());
@@ -682,7 +685,7 @@ class Scene {
       for (const z of zones) for (const [box, what] of z.zone.marks) for (let i = 1; i < 60; i++) if (inside(l.at(i / 60), box, 4)) { out.push(`link ${name(l.from)} -> ${name(l.to)} crosses ${what}: ${box === z.zone.head ? this.titleRoom(z) : 'route it elsewhere (bendAt, from/to), or move the zone'}`); break; }
       if (l.tag && !l.lane) { const N = 80, ps = Array.from({ length: N + 1 }, (_, i) => l.at(i / N)), T = l.tag, tb = { l: T.x + T.box.x, r: T.x + T.box.x + T.box.w, t: T.y + T.box.y, b: T.y + T.box.y + T.box.h };
         let len = 0, hid = 0; for (let i = 1; i <= N; i++) { const s = Math.hypot(ps[i].x - ps[i - 1].x, ps[i].y - ps[i - 1].y); len += s; if (inside(ps[i], tb, 2)) hid += s; }
-        if (hid > 0 && len - hid < 50) out.push(`label ${name(T)} hides most of its link (${Math.round(len - hid)}px of a ${Math.round(len)}px arrow shows): move the objects about ${Math.ceil((60 - (len - hid)) / 10) * 10}px further apart, or shorten the label`); }
+        if (hid > 0 && len - hid < 50) out.push(`label ${name(T)} hides most of its link (${Math.round(len - hid)}px of a ${Math.round(len)}px arrow shows): move the objects about ${Math.ceil((60 - (len - hid)) / 10) * 10}px further apart (in a d.grid: a larger gap or rowGap), or shorten the label`); }
     }
     { // two links running along the same line read as one
       const ls = this.nodes.filter(n => n.at && !n.lane), N = 120, path = l => Array.from({ length: N + 1 }, (_, i) => l.at(i / N));

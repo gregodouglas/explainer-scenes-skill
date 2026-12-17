@@ -27,7 +27,8 @@ All notable changes to this project are documented here. The format follows
 - Whole layouts from content: `d.flow(steps, { labels })` for steps in order (a row, or a snake of rows),
   `d.matrix({ cols, rows, cells })` for rows by columns with titled bands and a numbered timeline, and
   `d.tiers(layers, { links })` for stacked layers with right-angle links between them. Each places every box,
-  numbers and animates the arrows, and returns `get(title)` for links of your own.
+  numbers and animates the arrows, and returns `get(title)` for links of your own. `d.flow` puts as many steps in a
+  row as their words allow.
 - `scenes new file.js --kind flow|matrix|tiers|lanes` copies a starter built on that layout. SKILL.md opens step 2
   with a table for picking one.
 - Pattern 6 in `assets/examples/diagrams.js`: a plan over time (roadmap, migration, rollout), phases down the page
