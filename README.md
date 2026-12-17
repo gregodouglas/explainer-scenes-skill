@@ -40,15 +40,15 @@ is in [`docs/samples/`](docs/samples), with the prompt in its first lines.
 | ![A CDN cache hit served from the edge, and a cache miss fetched from the origin](docs/img/cdn-hit-miss.gif) | ![An order flowing from shopper to API to queue to warehouse](docs/img/place-an-order.gif) |
 | *"...how a CDN serves a web page, both a cache hit and a cache miss"* | *Refine: "step 3 should go to the queue, not the database"* |
 
-And the five patterns that ship with the skill, in [`assets/examples/diagrams.js`](skills/explainer-scenes/assets/examples/diagrams.js):
+And the six patterns that ship with the skill, in [`assets/examples/diagrams.js`](skills/explainer-scenes/assets/examples/diagrams.js):
 
 | Numbered flow | Comparison panels |
 |---|---|
 | ![kubectl apply, seven steps, a dot walking each step](docs/img/kubectl-apply.gif) | ![Four load-balancing strategies in four panels](docs/img/load-balancing.gif) |
 | **Layers** | **Message flow** |
 | ![A container's app and files above, the runtime, and the shared Linux kernel below](docs/img/layers.png) | ![OAuth sign-in between browser, app and auth server in eight numbered messages](docs/img/message-flow.png) |
-| **Three columns** | |
-| ![Polling, long polling and WebSocket side by side: one new message reaches each browser at a different time](docs/img/three-columns.gif) | |
+| **Three columns** | **Roadmap** |
+| ![Polling, long polling and WebSocket side by side: one new message reaches each browser at a different time](docs/img/three-columns.gif) | ![A move to Kubernetes in four phases, with what the platform, app and security teams do in each](docs/img/roadmap.gif) |
 
 ## What `check` catches
 
@@ -68,9 +68,9 @@ with a problem count. A first draft might get:
 It looks for:
 
 - **Layout**: overlaps, objects in the margin, text too wide for its box, labels and objects on a zone edge or over a
-  zone title.
+  zone title, objects a few pixels out of line, boxes in a row of nearly one size, zones overlapping.
 - **Arrows**: links running behind objects, doubling back through their own ends, crossing a zone title, two links
-  merging into one line, and labels that hide most of a short arrow.
+  merging into one line, labels that hide most of a short arrow, and arrows too short to show a line.
 - **Message flows**: labels too wide for the gap between lifelines, lifelines crossing a title, objects on a lifeline.
 - **Space**: a zone mostly empty or lopsided, a picture off centre, spare canvas at the bottom, a footer crowding the
   picture.
@@ -247,7 +247,7 @@ skills/explainer-scenes/   the skill: copy or link this folder
   scripts/scenes.mjs       the CLI: new, check (--json), still, sheet, gif, svg, html, mp4, doctor, --version
   assets/kit.js, art.js    components, links, timeline and checks; 25 icons, 8 people, a road gate
   assets/themes/           colour presets: paper, slate, midnight, graphite
-  assets/examples/         five diagram patterns, three narrated scenes, a catalog of every asset
+  assets/examples/         six diagram patterns, three narrated scenes, a catalog of every asset
   references/              component API, diagram design rules, storyboarding (loaded on demand)
 docs/samples/              the README's diagrams, as source
 docs/img/                  the README's renders

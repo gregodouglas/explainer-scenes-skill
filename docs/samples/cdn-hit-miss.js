@@ -7,7 +7,7 @@ Kit.diagram({ title: 'How a *CDN* serves a page', subtitle: 'Cache hit above, ca
   const green = Kit.theme.chapters[1], blue = Kit.theme.chapters[0];
   // Panel 1: cache hit
   d.zone(600, 395, 1080, 370, { title: 'Cache hit: the edge already has it', color: green });
-  const u1 = d.icon('laptop', 170, 410, { label: 'Browser', sub: 'GET /logo.png' });
+  const u1 = d.icon('laptop', 185, 410, { label: 'Browser', sub: 'GET /logo.png' });
   const e1 = d.box(600, 410, 260, 140, { icon: 'server', title: 'CDN edge', sub: 'copy in cache', color: green });
   d.icon('database', 1030, 410, { label: 'Origin', sub: 'not contacted', size: 90 }).dim(0);
   const h1 = d.link(u1, e1, { step: 1, label: 'request', shift: -26, labelAt: .5 });
@@ -15,7 +15,7 @@ Kit.diagram({ title: 'How a *CDN* serves a page', subtitle: 'Cache hit above, ca
 
   // Panel 2: cache miss
   d.zone(600, 820, 1080, 320, { title: 'Cache miss: the edge fetches and keeps it', color: blue });
-  const u2 = d.icon('laptop', 170, 800, { label: 'Browser', sub: 'GET /new.png' });
+  const u2 = d.icon('laptop', 185, 800, { label: 'Browser', sub: 'GET /new.png' });
   const e2 = d.box(600, 800, 260, 140, { icon: 'server', title: 'CDN edge', sub: 'cache empty', color: blue });
   const o2 = d.icon('database', 1030, 800, { label: 'Origin', sub: 'example.com' });
   const m1 = d.link(u2, e2, { step: 1, label: 'request', shift: -26, labelAt: .5 });

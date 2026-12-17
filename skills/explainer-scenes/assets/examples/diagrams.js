@@ -7,19 +7,19 @@ Kit.diagram({ title: 'What happens after *kubectl apply*?', subtitle: 'Controlle
   d.zone(770, 490, 740, 590, { title: 'control plane', color: C[0] });
   d.zone(600, 1045, 1080, 330, { title: 'worker node', color: C[1] });
   const nia = d.person(150, 350, 'ada', { name: 'Nia', role: 'engineer' });
-  const api = d.box(600, 370, 290, 130, { icon: 'gear', title: 'API server', sub: 'checks and saves' });
+  const api = d.box(600, 370, 280, 130, { icon: 'gear', title: 'API server', sub: 'checks and saves' });
   const etcd = d.icon('database', 1030, 350, { label: 'etcd', size: 104 });
-  const ctrl = d.box(600, 680, 270, 130, { icon: 'clock', title: 'Controllers', sub: 'compare and fix' });
+  const ctrl = d.box(600, 680, 280, 130, { icon: 'clock', title: 'Controllers', sub: 'compare and fix' });
   const sched = d.box(975, 680, 280, 130, { icon: 'balancer', title: 'Scheduler', sub: 'finds a node' });
-  const kubelet = d.box(255, 1060, 260, 130, { icon: 'chip', title: 'kubelet', sub: 'runs this node', color: C[1] });
-  const runtime = d.box(705, 1060, 250, 130, { icon: 'container', title: 'Runtime', sub: 'containerd', color: C[1] });
-  const pods = d.icon('box', 1080, 1045, { label: 'pods', size: 104 });
+  const kubelet = d.box(215, 1060, 240, 130, { icon: 'chip', iconSize: 44, title: 'kubelet', sub: 'runs this node', color: C[1] });
+  const runtime = d.box(665, 1060, 240, 130, { icon: 'container', iconSize: 44, title: 'Runtime', sub: 'containerd', color: C[1] });
+  const pods = d.icon('box', 1052, 1060, { label: 'pods', size: 104 });
   d.sequence([
     d.link(nia, api, { step: 1, label: 'YAML' }),
     d.link(api, etcd, { step: 2, label: 'save' }),
     d.link(ctrl, api, { step: 3, label: 'add pods' }),
     d.link(sched, api, { from: 'top', to: 'bottom', bend: true, shiftTo: 95, step: 4, label: 'pick a node', labelAt: .38 }),
-    d.link(kubelet, api, { from: 'top', to: 'left', bend: true, shiftTo: 42, step: 5, label: 'my pods?', labelAt: .4 }),
+    d.link(kubelet, api, { from: 'top', to: 'left', bend: true, shiftFrom: 40, shiftTo: 42, step: 5, label: 'my pods?', labelAt: .4 }),
     d.link(kubelet, runtime, { step: 6, label: 'start' }),
     d.link(runtime, pods, { step: 7, label: 'run' }),
   ]);
@@ -93,8 +93,8 @@ Kit.diagram({ title: 'How does the page hear about *new messages*?', subtitle: '
     const ask = d.link(page, api, { from: 'bottom', to: 'top', shift: -60, step: 1, color });
     const tell = d.link(api, page, { from: 'top', to: 'bottom', shift: 60, step: 2, color: Kit.theme.muted });
     [key.ask, key.reply].forEach((k, i) => { // numbered key: badge, then what that arrow carries, in mono
-      d.badge(cx - 140, 770 + i * 52, i + 1);
-      d.text(cx + 30, 770 + i * 52, 260, k, { size: 20, weight: 600, mono: true, align: 'left', fill: Kit.theme.ink });
+      d.badge(cx - 136, 770 + i * 52, i + 1);
+      d.text(cx + 30, 770 + i * 52, 256, k, { size: 20, weight: 600, mono: true, align: 'left', fill: Kit.theme.ink });
     });
     d.text(cx, 920, 300, note, { size: 21 });
     d.pill(cx, 1040, verdict, tone, 22);
@@ -114,4 +114,30 @@ Kit.diagram({ title: 'How does the page hear about *new messages*?', subtitle: '
   panel(980, C[2], 'WebSocket', { ask: 'upgrade, once', reply: 'push each message' }, 'One connection stays open, and the server sends the moment news arrives', 'one open connection', 'ok', (ask, tell, page) => {
     go(ask, .2, 'hello', C[2]); go(tell, news + .1, '1 new', Kit.theme.accent); page.pulse(news + .9); go(tell, 5.6, 'typing', Kit.theme.muted);
   });
+});
+
+// Pattern 6: a plan over time (roadmap, migration, rollout, maturity model). Phases run down the page as bands and
+// tracks run across as columns, so a row is "what happens in this phase" and a column is "what this team does".
+// d.grid places every box, so the columns line up and the boxes share one size; zone({ around }) fits each band to
+// its boxes. A dot walks the timeline on the left, and each phase's boxes pulse as it arrives.
+Kit.diagram({ title: 'Moving our apps to *Kubernetes*', subtitle: 'Four phases over a year, and what each team does in each', size: [1200, 1330], loop: 8 }, d => {
+  const C = Kit.theme.chapters;
+  const tracks = ['Platform', 'App teams', 'Security'];
+  const phases = [ // [phase, when, one [title, second line, icon] per track]
+    ['Prepare', 'Q1', [['Cluster', 'staging first', 'rack'], ['Containerise', 'a Dockerfile each', 'container'], ['Threat model', 'review the plan', 'shield']]],
+    ['Pilot', 'Q2', [['CI pipeline', 'build and deploy', 'gear'], ['First service', 'billing-api', 'box'], ['Image scans', 'block known CVEs', 'bug']]],
+    ['Migrate', 'Q3', [['Autoscaling', 'per service', 'chart'], ['12 services', 'two a week', 'queue'], ['Network policy', 'deny by default', 'lock']]],
+    ['Operate', 'Q4', [['Runbooks', 'alerts and SLOs', 'bell'], ['Retire VMs', 'old hosts off', 'server'], ['Access review', 'every quarter', 'key']]],
+  ];
+  const g = d.grid({ cols: 3, left: 220, right: 1100, gap: 40, top: 320, rowH: 140, rowGap: 126 });
+  tracks.forEach((name, c) => d.label(g.x(c), 222, name, { size: 24, fill: Kit.theme.muted }));
+  const rows = phases.map(([name, when, cells], r) => {
+    const color = C[r], boxes = cells.map(([title, sub, icon], c) => d.box(g.cell(c, r), { icon, title, sub, color, stack: true, iconSize: 48 }));
+    d.zone({ around: boxes, title: name, note: when, color });
+    return { stop: d.badge(120, g.y(r), r + 1, color), boxes };
+  });
+  const rail = rows.slice(1).map((row, r) => d.link(rows[r].stop, row.stop, { color: Kit.theme.muted }));
+  d.sequence(rail);
+  const each = (8 - .5) / rail.length; // when sequence's dot reaches each stop
+  rows.forEach((row, r) => row.boxes.forEach(b => b.pulse(r ? .2 + (r - 1) * each + Math.min(1.2, each * .78) : .1)));
 });

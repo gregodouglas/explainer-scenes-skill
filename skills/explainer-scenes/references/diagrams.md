@@ -15,6 +15,7 @@ Check facts before drawing. Arrow direction is a claim: draw who starts the exch
 | What sits on what | Full-width boxes or zones stacked in layers (`diagrams.js` pattern 3) | `cycle` on the links that cross layers |
 | How it gets out of hand, and the fix | Two panels, before on top | Many dots, then few |
 | Who may pass | Links crossing a zone edge at a gate | Allowed dots pass; a refused one stops with `send(t, {to: .4, stay: true})` |
+| What happens when, and who does what (roadmap, migration, rollout) | Phases down the page as bands, one column per team or track, placed with `d.grid` and fitted with `zone({ around })` (pattern 6) | A dot walks a timeline beside the bands; each phase pulses as it arrives |
 | A loop that never ends (reconcile, OODA, CI) | Three to five boxes in a ring | One dot going round with `sequence` |
 
 ## Limits
@@ -29,6 +30,7 @@ Check facts before drawing. Arrow direction is a claim: draw who starts the exch
 - The first frame is the whole picture, because some mail apps show only that frame. Nothing may depend on motion to be understood.
 
 ## Spacing
+- Place any row or column of similar objects with `d.grid` (`references/components.md`), and fit zones with `zone({ around })`. The rest of this section is for the few objects placed one by one.
 - Columns for 1200 wide: two at 320 and 880, three at 220, 600 and 980.
 - Three panels side by side are only 350px wide: put step badges on the links and the words in a numbered key under each panel (`d.badge` plus left-aligned `d.text`, as in pattern 5). A labelled dot (`send(t, { label })`) can carry a short value along the arrow.
 - Link with a numbered label: leave 190 to 230px between box edges. Vertical: 150 or more.

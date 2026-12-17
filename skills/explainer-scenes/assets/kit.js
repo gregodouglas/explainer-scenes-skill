@@ -19,6 +19,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lum = c => { const m = /^#([0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])/i.exec(String(c)); if (!m) return .2; const h = m[1].length === 3 ? [...m[1]].map(x => x + x).join('') : m[1];
   const [r, g, b] = [0, 2, 4].map(i => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
+const isCell = v => !!v && typeof v === 'object' && 'x' in v && 'w' in v; // a grid cell or any {x, y, w, h}
 const isDark = () => lum(theme.bg) < .3;
 const onColor = c => 1.05 / (lum(c) + .05) >= 3 ? '#fff' : '#111827'; // white on a colour unless it is too light to read
 const ctx = document.createElement('canvas').getContext('2d');
@@ -168,11 +169,13 @@ class Scene {
     const size = o.size || 22, weight = o.weight || 500, font = o.mono ? theme.mono : theme.sans, lines = String(str).split('\n').flatMap(par => { const out = ['']; for (const wd of par.split(' ')) { const t = out[out.length - 1]; if (t && measure(t + ' ' + wd, size, weight, font) > w) out.push(wd); else out[out.length - 1] = t ? t + ' ' + wd : wd; } return out; });
     const wide = lines.map(l => [l, measure(l, size, weight, font)]).find(([, lw]) => lw > w + 1); // one word longer than the width can't wrap
     if (wide) this.warn(`text "${wide[0]}" is ${Math.ceil(wide[1] - w)}px wider than its ${w}px width: shorten it, add a space to break it, or set w to ${Math.ceil(wide[1] / 10) * 10}`);
-    const lh = size * 1.38, h = lh * lines.length, left = o.align === 'left';
-    return this.node(x, y, lines.map((l, i) => text(left ? -w / 2 : 0, -h / 2 + lh * (i + .74), l, { fill: theme.muted, anchor: left ? 'start' : 'middle', ...o, size, weight })).join(''), w, h);
+    const lh = size * 1.38, h = lh * lines.length, left = o.align === 'left', ink = Math.min(w, Math.max(0, ...lines.map(l => measure(l, size, weight, font)))); // the check sees the words, not the empty width
+    return this.node(x, y, lines.map((l, i) => text(left ? -w / 2 : 0, -h / 2 + lh * (i + .74), l, { fill: theme.muted, anchor: left ? 'start' : 'middle', ...o, size, weight })).join(''), w, h, { full: { x: left ? -w / 2 : -ink / 2, y: -h / 2, w: ink, h } });
   }
   /* component card: icon, title, short line under it. Icon sits left, or on top with o.stack */
   box(x, y, w, h, o) {
+    if (isCell(x)) { o = y; ({ x, y, w, h } = x); }
+    if (!o || o.title == null) throw new Error('box needs a title: d.box(x, y, w, h, { title })');
     const c = o.color || theme.chapters[0], ic = o.icon && Kit.icons[o.icon]; if (o.icon && !ic) throw new Error(`No icon "${o.icon}"`);
     const k = o.iconSize || (o.stack ? 62 : 54), pic = (cx, cy) => { const z = k / Math.max(ic.w * .72, ic.h); return rimmed(`<g transform="translate(${cx} ${cy}) scale(${z}) translate(${-ic.w / 2} ${-ic.h / 2})">${ic.svg}</g>`); };
     const subs = o.sub ? String(o.sub).split('\n') : [], th = 28 + subs.length * 27, iw = ic ? k * 1.35 : 0;
@@ -182,9 +185,42 @@ class Scene {
     const lines = [[o.title, measure(o.title, 18, 700)], ...subs.map(l => [l, measure(l, 18, 500)])], [wl, widest] = lines.sort((p, q) => q[1] - p[1])[0];
     if (widest > room) this.warn(`box "${o.title}": "${wl}" is ${Math.ceil(widest - room)}px too wide even at the smallest text size: shorten it, or make the box ${Math.ceil((w + widest - room) / 10) * 10} wide${ic ? ', or set a smaller iconSize' : ''}`);
     if ((ic && o.stack ? k + 12 + th : th) > h - 16) this.warn(`box "${o.title}" needs more height`);
-    s += text(tx, ty + 23, o.title, { size: fit(o.title, room, 26, 700, theme.sans), weight: 700, anchor });
-    subs.forEach((l, i) => s += text(tx, ty + 51 + i * 27, l, { size: fit(l, room, 20, 500, theme.sans), fill: theme.muted, anchor }));
-    return this.node(x, y, s, w, h);
+    const ts = fit(o.title, room, 26, 700, theme.sans), ss = subs.map(l => fit(l, room, 20, 500, theme.sans));
+    s += text(tx, ty + 23, o.title, { size: ts, weight: 700, anchor }).replace('<text', '<text data-r="t"');
+    subs.forEach((l, i) => s += text(tx, ty + 51 + i * 27, l, { size: ss[i], fill: theme.muted, anchor }).replace('<text', '<text data-r="s"'));
+    const nd = this.node(x, y, s, w, h); // settle() gives boxes of one size, or in one row, the same text sizes
+    Object.assign(nd, { part: true, peer: { w, h, ts, ss: Math.min(20, ...ss), title: o.title, room } });
+    return nd;
+  }
+  /* Equal columns and rows, so objects line up and share one size. Cells are {x, y, w, h}, centred like every object:
+     d.box(g.cell(c, r), {...}), d.icon(name, ...g.at(c, r)), g.cell(c, r, {span: 2}) for a cell two columns wide. */
+  grid(o = {}) {
+    const cols = o.cols || 3, left = o.left ?? 100, right = o.right ?? this.W - 100, gap = o.gap ?? 80, rowGap = o.rowGap ?? 80, top = o.top ?? 240;
+    const hs = Array.isArray(o.rowH) ? o.rowH : null, rh = o.rowH && !hs ? o.rowH : 120, w = (right - left - gap * (cols - 1)) / cols;
+    const ht = r => hs ? hs[r] ?? hs[hs.length - 1] : rh, rt = r => { let y = top; for (let i = 0; i < r; i++) y += ht(i) + rowGap; return y; };
+    if (w < 150) this.warn(`grid: ${cols} columns between x ${left} and ${right} are only ${Math.floor(w)}px wide: use fewer columns, a smaller gap, or a wider canvas`);
+    const g = {
+      w, h: rh, cols, left, right, top,
+      x: c => left + c * (w + gap) + w / 2,
+      y: r => rt(r) + ht(r) / 2,
+      at: (c, r) => [g.x(c), g.y(r)],
+      cell: (c, r, co = {}) => { const span = co.span || 1, rows = co.rows || 1, l = left + c * (w + gap), t = rt(r), b = rt(r + rows - 1) + ht(r + rows - 1), cw = span * w + (span - 1) * gap;
+        return { x: l + cw / 2, y: (t + b) / 2, w: cw, h: b - t }; },
+    };
+    return g;
+  }
+  /* After the picture is built: boxes of one size, or side by side in one row, get one title size and one second-line size. */
+  settle() {
+    const bs = this.nodes.filter(n => n.peer), up = bs.map((_, i) => i), find = i => up[i] === i ? i : (up[i] = find(up[i]));
+    const near = (a, b) => Math.abs(a - b) < 1;
+    bs.forEach((a, i) => bs.forEach((b, j) => { if (j > i && near(a.peer.h, b.peer.h) && (near(a.peer.w, b.peer.w) || near(a.y, b.y))) up[find(j)] = find(i); }));
+    const groups = new Map(); bs.forEach((b, i) => (groups.get(find(i)) || groups.set(find(i), []).get(find(i))).push(b));
+    for (const g of groups.values()) { if (g.length < 2) continue;
+      const ts = Math.min(...g.map(b => b.peer.ts)), ss = Math.min(...g.map(b => b.peer.ss));
+      for (const b of g) { b.el.querySelectorAll('text[data-r="t"]').forEach(e => e.setAttribute('font-size', ts)); b.el.querySelectorAll('text[data-r="s"]').forEach(e => e.setAttribute('font-size', ss)); }
+      const by = g.find(b => b.peer.ts === ts), need = Math.ceil((by.peer.w + measure(by.peer.title, 24, 700) - by.peer.room) / 10) * 10;
+      if (ts < 22) this.warn(`the ${g.length} boxes ${g.every(b => near(b.y, g[0].y)) ? `in the row at y ${Math.round(g[0].y)}` : `sized ${Math.round(g[0].peer.w)}x${Math.round(g[0].peer.h)}`} share one title size, and "${by.peer.title}" brings it down to ${ts}px: shorten that title, or make the boxes about ${need} wide`);
+    }
   }
   badge(x, y, n, color = theme.accent) { return this.node(x, y, `<circle r="19" fill="${color}"/>` + text(0, 7.5, n, { size: 21, weight: 800, fill: onColor(color), anchor: 'middle' }), 38, 38, { layer: 'top' }); }
   /* Walk a dot through links in order, once per loop, pulsing each step's label and target. */
@@ -255,7 +291,7 @@ class Scene {
     const svg = rimmed(`<g transform="scale(${k}) translate(${-ic.w / 2} ${-ic.h / 2})">${ic.svg}</g>`)
       + (o.label ? text(0, h / 2 + 42, o.label, { size: 25, weight: 600, mono: true, anchor: 'middle' }) : '') + (o.sub ? text(0, h / 2 + 72, o.sub, { size: 20, mono: true, fill: theme.muted, anchor: 'middle' }) : '');
     const fw = Math.max(w, lw, sub), fh = h + (o.label ? 50 : 0) + (o.sub ? 30 : 0);
-    return this.node(x, y, svg, w, h, { full: { x: -fw / 2, y: -h / 2, w: fw, h: fh } });
+    return this.node(x, y, svg, w, h, { full: { x: -fw / 2, y: -h / 2, w: fw, h: fh }, part: true });
   }
   /* white tile holding any SVG (your logos) or a kit icon */
   tile(x, y, { icon, svg, label, size = 116, viewBox = 24 }) {
@@ -263,15 +299,22 @@ class Scene {
     const inner = ic ? (k => `<g transform="scale(${k}) translate(${-ic.w / 2} ${-ic.h / 2})">${ic.svg}</g>`)(s / Math.max(ic.w, ic.h)) : `<g transform="scale(${s / viewBox}) translate(${-viewBox / 2} ${-viewBox / 2})">${svg || ''}</g>`;
     const lw = label ? measure(label, 24, 600, theme.mono) : 0, fw = Math.max(size, lw);
     return this.node(x, y, rect(-size / 2, -size / 2, size, size, size * .24, theme.card, theme.line, 2, 'filter="url(#lift)"') + rimmed(inner) + (label ? text(0, size / 2 + 40, label, { size: 24, weight: 600, mono: true, anchor: 'middle' }) : ''), size, size,
-      { full: { x: -fw / 2, y: -size / 2, w: fw, h: size + (label ? 48 : 0) } });
+      { full: { x: -fw / 2, y: -size / 2, w: fw, h: size + (label ? 48 : 0) }, part: true });
   }
   person(x, y, look, o = {}) {
     const d = o.size || 128, fw = Math.max(d, o.name ? measure(o.name, 27, 700) : 0, o.role ? measure(o.role, 21, 500, theme.mono) : 0);
     return this.node(x, y, `<g transform="scale(${d / 128})">${Kit.avatar(look, this.id + this.nodes.length)}</g>` + (o.name ? text(0, d / 2 + 40, o.name, { size: 27, weight: 700, anchor: 'middle' }) : '')
-      + (o.role ? text(0, d / 2 + 70, o.role, { size: 21, mono: true, fill: theme.muted, anchor: 'middle' }) : ''), d, d, { full: { x: -fw / 2, y: -d / 2, w: fw, h: d + (o.name ? 48 : 0) + (o.role ? 30 : 0) } });
+      + (o.role ? text(0, d / 2 + 70, o.role, { size: 21, mono: true, fill: theme.muted, anchor: 'middle' }) : ''), d, d, { full: { x: -fw / 2, y: -d / 2, w: fw, h: d + (o.name ? 48 : 0) + (o.role ? 30 : 0) }, part: true });
   }
   /* titled environment / cluster / network boundary. Drawn behind nodes. */
   zone(x, y, w, h, o = {}) {
+    if (isCell(x)) { o = y || {}; ({ x, y, w, h } = x); }
+    else if (x && x.around) { // fit the zone to its contents: zone({ around: [a, b, c], title, pad })
+      o = x; const pad = o.pad ?? 30, rs = o.around.map(n => n.zone ? { l: n.zone.l, r: n.zone.r, t: n.zone.t, b: n.zone.b } : isCell(n) && !n.el ? { l: n.x - n.w / 2, r: n.x + n.w / 2, t: n.y - n.h / 2, b: n.y + n.h / 2 } : { l: n.x + n.full.x, r: n.x + n.full.x + n.full.w, t: n.y + n.full.y, b: n.y + n.full.y + n.full.h });
+      if (!rs.length) throw new Error('zone({ around }) needs the objects it goes around');
+      const l = Math.min(...rs.map(r => r.l)) - pad, r = Math.max(...rs.map(r => r.r)) + pad, t = Math.min(...rs.map(r => r.t)) - (o.solid ? 58 + pad : o.title ? Math.max(pad, 66) : pad), b = Math.max(...rs.map(r => r.b)) + pad;
+      x = (l + r) / 2; y = (t + b) / 2; w = r - l; h = b - t;
+    }
     const c = o.color || theme.chapters[1], solid = o.solid;
     const svg = solid ? card(w, h, 18) + topBar(w, h, 58, 18, c) + text(-w / 2 + 24, -h / 2 + 38, o.title || '', { size: 25, weight: 800, fill: onColor(c) }) + text(w / 2 - 24, -h / 2 + 37, o.note || '', { size: 21, mono: true, fill: onColor(c), anchor: 'end' })
       : rect(-w / 2, -h / 2, w, h, 18, c + (isDark() ? '1A' : '0D'), c, 2.5, o.dashed ? 'stroke-dasharray="10 9"' : '') + text(o.titleAt != null ? o.titleAt - x : o.titleAlign === 'center' ? 0 : -w / 2 + 24, -h / 2 + 40, o.title || '', { size: 23, weight: 600, mono: true, fill: c, anchor: o.titleAt != null || o.titleAlign === 'center' ? 'middle' : 'start' }) + text(w / 2 - 24, -h / 2 + 40, o.note || '', { size: 20, mono: true, fill: theme.muted, anchor: 'end' });
@@ -285,6 +328,7 @@ class Scene {
   }
   /* app window. body: {table:{cols,rows}} | {files:[[kind,name,note]], head} | {svg} ; sidebar:{title,items} */
   browser(x, y, w, h, o = {}) {
+    if (isCell(x)) { o = y || {}; ({ x, y, w, h } = x); }
     const L = -w / 2, T = -h / 2, bar = 60; let s = card(w, h, 20) + topBar(w, h, bar, 20, theme.soft);
     ['#EF6A5E', '#F4BE4F', '#61C554'].forEach((c, i) => s += `<circle cx="${L + 32 + i * 26}" cy="${T + 30}" r="8" fill="${c}"/>`);
     if (o.url) s += rect(L + 122, T + 11, Math.min(w - 150, measure(o.url, 20, 500, theme.mono) + 44), 38, 19, theme.card) + text(L + 144, T + 37, o.url, { size: 20, mono: true, fill: theme.muted });
@@ -315,16 +359,17 @@ class Scene {
       });
     }
     if (o.svg) s += o.svg;
-    const nd = this.node(x, y, s, w, h); nd.rows = rows.map(([ry, g]) => new Node(this, 0, ry, g, { x: 0, y: 0, w: 0, h: 0 }, { parent: nd.el, child: true }));
+    const nd = this.node(x, y, s, w, h, { part: true }); nd.rows = rows.map(([ry, g]) => new Node(this, 0, ry, g, { x: 0, y: 0, w: 0, h: 0 }, { parent: nd.el, child: true }));
     const bottom = rows.length ? rows[rows.length - 1][0] + (list.rowH || 58) : 0; if (bottom > h / 2) this.warn(`browser "${o.url || ''}" content is ${Math.ceil(bottom - h / 2)}px taller than its window`);
     return nd;
   }
   /* lines: "$ cmd" typed · "+ ok" green · "! err" red · "# note" dim · anything else is output */
   terminal(x, y, w, h, lines, o = {}) {
+    if (isCell(x)) { const c = x; o = w || {}; lines = y; ({ x, y, w, h } = c); }
     const L = -w / 2, T = -h / 2, size = o.size || 23, lh = size * 1.62; let s = card(w, h, 18, '#0B0F19', '#0B0F19') + topBar(w, h, 52, 18, '#1C2233');
     ['#EF6A5E', '#F4BE4F', '#61C554'].forEach((c, i) => s += `<circle cx="${L + 28 + i * 25}" cy="${T + 26}" r="7.5" fill="${c}"/>`);
     s += text(0, T + 33, o.title || 'terminal', { size: 19, mono: true, fill: '#98A2B8', anchor: 'middle' });
-    const nd = this.node(x, y, s, w, h), colors = { '+': '#6EE7B7', '!': '#FCA5A5', '#': '#7D879C' };
+    const nd = this.node(x, y, s, w, h, { part: true }), colors = { '+': '#6EE7B7', '!': '#FCA5A5', '#': '#7D879C' };
     nd.lines = lines.map((ln, i) => {
       const k = ln[0], cmd = ln.startsWith('$ '), col = !cmd && ln[1] === ' ' && colors[k], str = cmd || col ? ln.slice(2) : ln, ly = T + 52 + 22 + lh * (i + .7);
       const lw = measure((cmd ? '$ ' : '') + str, size, 500, theme.mono); if (lw > w - 60) this.warn(`terminal line is ${Math.ceil(lw - w + 60)}px too wide: "${str}"`);
@@ -352,14 +397,14 @@ class Scene {
       const lw = measure(ln, size, 500, theme.mono); if (lw > w - 48) this.warn(`code line is ${Math.ceil(lw - w + 48)}px too wide: "${ln}"`);
       s += text(L + 26, ly, add || del ? `<tspan fill="${add ? theme.ok : theme.bad}">${ln[0]}</tspan>${highlight(ln.slice(1))}` : highlight(ln), { size, mono: true, raw: true });
     });
-    return this.node(x, y, s, w, h);
+    return this.node(x, y, s, w, h, { part: true });
   }
   /* change-request card: title, number, file line, reviewer */
   review(x, y, w, o) {
     const h = 216, L = -w / 2, p = pillSvg(0, 0, o.status || 'Approved', o.tone || 'ok', 21);
     const nd = this.node(x, y, card(w, h, 18) + `<g transform="translate(${L + 42} -64)" fill="none" stroke="${theme.ink}" stroke-width="3.4"><circle cx="-9" cy="-11" r="5"/><circle cx="-9" cy="11" r="5"/><circle cx="10" cy="11" r="5"/><path d="M-9-6V6M10 6V-4q0-7-7-7H0"/></g>`
       + text(L + 70, -55, `${esc(o.title)} <tspan fill="${theme.muted}" font-weight="500">#${o.n || 1}</tspan>`, { size: 27, weight: 700, raw: true }) + text(L + 28, -14, `${esc(o.file || '')} <tspan fill="${theme.ok}">+${o.add || 0}</tspan> <tspan fill="${theme.bad}">-${o.del || 0}</tspan>`, { size: 21, mono: true, raw: true, fill: theme.muted })
-      + rect(L, 10, w, 2, 0, theme.line) + `<g transform="translate(${L + 62} 60) scale(.54)">${Kit.avatar(o.look || 'ada', this.id + 'r' + this.nodes.length)}</g>` + text(L + 112, 68, o.by || '', { size: 24, weight: 600 }), w, h);
+      + rect(L, 10, w, 2, 0, theme.line) + `<g transform="translate(${L + 62} 60) scale(.54)">${Kit.avatar(o.look || 'ada', this.id + 'r' + this.nodes.length)}</g>` + text(L + 112, 68, o.by || '', { size: 24, weight: 600 }), w, h, { part: true });
     nd.status = new Node(this, w / 2 - 28 - p.w / 2, 60, `<g transform="translate(${-p.w / 2} 0)">${p.svg}</g>`, { x: 0, y: 0, w: 0, h: 0 }, { parent: nd.el, child: true });
     return nd;
   }
@@ -394,7 +439,7 @@ class Scene {
     const nd = new Node(this, 0, 0, `<path d="${d}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>` + (pointed ? `<path class="h" d="${kind === 'flow' ? 'M-13-9L2 0L-13 9' : 'M-17-11L3 0L-17 11'}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>` : ''), { x: 0, y: 0, w: 0, h: 0 }, { layer: 'links', link: true });
     const path = nd.el.querySelector('path'), head = nd.el.querySelector('.h'), len = path.getTotalLength();
     const at = f => path.getPointAtLength(clamp(f, 0, 1) * len);
-    Object.assign(nd, { at, len, from: a, to: b });
+    Object.assign(nd, { at, len, from: a, to: b, pointed });
     const beats = Math.max(1, Math.round((o.speed || 60) * this.duration / 24)); // whole dashes per loop, so the last frame meets the first
     nd.custom = t => {
       if (kind === 'flow' && !nd.tracks.p) { path.setAttribute('stroke-linecap', 'butt'); path.setAttribute('stroke-dasharray', '14 10'); const off = o.still ? 0 : -((t / this.duration * beats) % 1) * 24; path.setAttribute('stroke-dashoffset', off.toFixed(2)); if (head) { const e = at(1), b4 = at(1 - 6 / len); head.setAttribute('transform', `translate(${e.x} ${e.y}) rotate(${Math.atan2(e.y - b4.y, e.x - b4.x) * 180 / Math.PI})`); } return 'f' + off.toFixed(2); }
@@ -496,11 +541,46 @@ class Scene {
         for (const [h, what] of Z.marks) if (Math.min(r.r, h.r) - Math.max(r.l, h.l) > 2 && Math.min(r.b, h.b) - Math.max(r.t, h.t) > 2) out.push(`${n.tagOf ? 'label' : 'object'} ${name(n)} covers ${what}: keep the top 60px of a zone clear`);
         if (ox > 6 && oy > 6 && (r.l < Z.l - 2 || r.r > Z.r + 2 || r.t < Z.t - 2 || r.b > Z.b + 2)) out.push(`${n.tagOf ? 'label' : 'object'} ${name(n)} sits on the edge of zone "${Z.title}": ${n.tagOf ? 'shorten it, widen the zone, or move it with labelAt, labelDx or labelDy' : 'move it fully inside or outside'}`); }
     }
-    if (this.diagram) out.push(...this.balance(ns, zones), ...this.seam(name), ...this.idle());
+    if (this.diagram) out.push(...this.balance(ns, zones), ...this.tidy(name, zones), ...this.seam(name), ...this.idle());
     const foot = this.nodes.find(n => n.footer);
     if (foot) { const top = foot.y + foot.full.y, low = Math.max(...this.nodes.filter(n => !n.chrome && !n.link && !n.child && (n.full.w || n.lifeline || n.zone)).map(n => n.lifeline ? n.lifeline.bottom : n.zone ? n.zone.b : n.y + n.full.y + n.full.h));
       if (low > top - 28 && low < top + 4) out.push(`the footer is only ${Math.max(0, Math.round(top - low))}px below the picture: set the height in size to about ${Math.ceil((this.H + 40 - (top - low)) / 10) * 10}`); }
     return [...new Set(out)];
+  }
+  /* Near misses a reader sees at once: objects a few px out of line, boxes in a row of nearly one size, arrows too short to
+     show a line, zones overlapping or past the edge, contents crowding one side of a zone. */
+  tidy(name, zones) {
+    const out = [], still = n => !n.tracks.dx && !n.tracks.dy, parts = this.nodes.filter(n => n.part && !n.child && still(n)), r = Math.round;
+    parts.forEach((a, i) => parts.slice(i + 1).forEach(b => {
+      const dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y), apartV = dy > (a.full.h + b.full.h) / 2 - 10, apartH = dx > (a.full.w + b.full.w) / 2 - 10;
+      const edge = (k, s) => Math.abs(a[k] + a.box[s] - b[k] - b.box[s]) < 1.5; // lined up by an edge instead: fine
+      if (dx > 1.5 && dx <= 16 && apartV && !edge('x', 'x') && Math.abs(a.x + a.box.x + a.box.w - b.x - b.box.x - b.box.w) >= 1.5) out.push(`${name(b)} is ${r(dx)}px off the column of ${name(a)}: give them the same x (${r(a.x)})`);
+      if (dy > 1.5 && dy <= 16 && apartH && !edge('y', 'y') && Math.abs(a.y + a.box.y + a.box.h - b.y - b.box.y - b.box.h) >= 1.5) out.push(`${name(b)} is ${r(dy)}px off the row of ${name(a)}: give them the same y (${r(a.y)})`);
+    }));
+    const boxes = parts.filter(n => n.peer), same = (k, v) => boxes.filter(n => Math.abs(n[k] - v) < 1), done = new Set();
+    for (const b of boxes) for (const [k, line, dim] of [['y', 'row', 'w'], ['y', 'row', 'h'], ['x', 'column', 'w']]) {
+      const g = same(k, b[k]), vs = [...new Set(g.map(n => r(n.peer[dim])))].sort((p, q) => p - q), key = k + r(b[k]) + dim;
+      if (g.length < 2 || vs.length < 2 || vs[vs.length - 1] > vs[0] * 1.3 || done.has(key)) continue; done.add(key);
+      out.push(`the boxes in the ${line} at ${k} ${r(b[k])} are ${vs.join(', ')} ${dim === 'w' ? 'wide' : 'tall'}: give them one ${dim === 'w' ? 'width' : 'height'} (d.grid sizes them for you)`);
+    }
+    for (const l of this.nodes.filter(n => n.at && n.pointed && !n.lane && n.from && n.to)) if (l.len < 50) out.push(`link ${name(l.from)} -> ${name(l.to)} is ${r(l.len)}px long, so it shows as an arrowhead and no line: move them about ${Math.ceil((80 - l.len) / 10) * 10}px further apart`);
+    const W = this.W, H = this.H;
+    zones.forEach((z, i) => { const Z = z.zone, t = `zone "${Z.title || 'untitled'}"`;
+      const past = [['left', 40 - Z.l], ['right', Z.r - (W - 40)], ['top', 30 - Z.t], ['bottom', Z.b - (H - 20)]].filter(([, v]) => v > 1).map(([k, v]) => `${Math.ceil(v)}px past the ${k}`);
+      if (past.length) out.push(`${t} is in the margin: ${past.join(' and ')} edge (margins: 40 at the sides, 30 top, 20 bottom)`);
+      for (const y of zones.slice(i + 1)) { const Y = y.zone, ox = Math.min(Z.r, Y.r) - Math.max(Z.l, Y.l), oy = Math.min(Z.b, Y.b) - Math.max(Z.t, Y.t);
+        const holds = (A, B) => A.l <= B.l && A.r >= B.r && A.t <= B.t && A.b >= B.b;
+        if (ox > 0 && oy > 0 && !holds(Z, Y) && !holds(Y, Z)) out.push(`${t} and zone "${Y.title || 'untitled'}" overlap by ${r(Math.min(ox, oy))}px: move them apart, leaving 30px or more between them`); }
+      if (z.lanesGroup) return;
+      const top = Z.head ? Z.head.b : Z.t, inner = this.nodes.filter(n => !n.link && !n.child && !n.container && !n.chrome && !n.tagOf && n.full.w).map(n => ({ l: n.x + n.full.x, r: n.x + n.full.x + n.full.w, t: n.y + n.full.y, b: n.y + n.full.y + n.full.h }))
+        .filter(q => (q.l + q.r) / 2 > Z.l && (q.l + q.r) / 2 < Z.r && (q.t + q.b) / 2 > top && (q.t + q.b) / 2 < Z.b && q.l >= Z.l - 2 && q.r <= Z.r + 2 && q.b <= Z.b + 2);
+      if (!inner.length) return;
+      const L = Math.min(...inner.map(q => q.l)) - Z.l, R = Z.r - Math.max(...inner.map(q => q.r)), B = Z.b - Math.max(...inner.map(q => q.b));
+      const tight = [['left', L], ['right', R], ['bottom', B]].filter(([, v]) => v < 18);
+      if (tight.length) out.push(`${t}: its contents are only ${tight.map(([k, v]) => `${r(Math.max(0, v))}px from its ${k} edge`).join(' and ')}: leave 30px (zone({ around: [...] }) fits a zone to its contents)`);
+      else if (Math.abs(L - R) > 40 && Math.abs(L - R) <= 150) out.push(`${t}: its contents sit ${r(Math.abs(L - R) / 2)}px ${L < R ? 'left' : 'right'} of its centre (${r(L)}px free on the left, ${r(R)}px on the right): move them ${L < R ? 'right' : 'left'} by ${r(Math.abs(L - R) / 2)}, or fit the zone with zone({ around: [...] })`);
+    });
+    return out;
   }
   /* Where along a zone's top band a title would be clear of every link. */
   titleRoom(z) {
@@ -566,6 +646,6 @@ window.Kit = { theme, text, rect, measure, esc, W, H, isDark, onColor, scene: (o
   async load() {
     await Promise.all(['500 20px ', '600 20px ', '700 20px ', '800 20px '].flatMap(w => [theme.sans, theme.mono].map(f => document.fonts.load(w + f.split(',')[0]))));
     const host = document.createElement('div'); host.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden'; document.body.appendChild(host); // paths need a document to be measured
-    return defs.map(([o, b]) => { const s = new Scene(o); host.appendChild(s.svg); b(s); s.renderAt(0); return s; });
+    return defs.map(([o, b]) => { const s = new Scene(o); host.appendChild(s.svg); b(s); s.settle(); s.renderAt(0); return s; });
   } };
 })();

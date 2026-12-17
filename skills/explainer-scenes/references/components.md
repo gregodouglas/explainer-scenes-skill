@@ -12,6 +12,23 @@ Kit.scene({ title: 'Plain *accent*', chapter: [2, 9, 'Networking'], duration: 8 
 ```
 `Kit.scene` is a 1920x1080 narrated scene. `chapter` is [number, total, label], optional. Below, `s` is either one.
 
+## Placing objects
+
+Don't work out positions by hand: positions typed one by one drift a few pixels apart and boxes end up in slightly different sizes. Put rows and columns on a grid, and fit zones to what they hold.
+
+```js
+const g = d.grid({ cols: 3, top: 300, rowH: 130 });   // defaults: left 100, right W - 100, gap 80, rowGap 80
+d.box(g.cell(0, 0), { icon: 'server', title: 'API' }); // a cell in place of x, y, w, h: every box in the grid is one size
+d.icon('database', ...g.at(2, 1), { label: 'db' });    // at(c, r) is [x, y], for objects placed by their centre
+d.box(g.cell(0, 1, { span: 2 }), { title: 'Queue' });  // two columns wide; { rows: 2 } for two rows tall
+d.zone({ around: [a, b, c], title: 'cluster' });        // the zone fits its contents: 30px round them, room for the title
+```
+- `gap` and `rowGap` are the space between cells: 80 fits a plain arrow, a labelled arrow needs 200 or more.
+- `g.x(c)` and `g.y(r)` are column and row centres; `g.w` and `g.h` are the cell size. `rowH: [130, 200]` gives rows of different heights.
+- The default left and right (100 and W - 100) leave room for a zone round the grid inside the 60px margin. When each row gets its own titled zone, set `rowGap` to 130 or more so the zones don't touch.
+- `box`, `zone`, `browser` and `terminal` take a cell in place of `x, y, w, h`. `zone({ around, pad, solid })` takes objects, cells or other zones.
+- Boxes of one size, or side by side in one row, share one title size and one second-line size, the smallest any of them needs. `check` says when one long title brings them all down.
+
 ## Objects
 
 | Call | Notes |
@@ -24,7 +41,7 @@ Kit.scene({ title: 'Plain *accent*', chapter: [2, 9, 'Networking'], duration: 8 
 | `s.terminal(x, y, w, h, lines, {title, size})` | `"$ cmd"` typed, `"+ "` green, `"! "` red, `"# "` dim, else output. `node.play(t, from, to)` returns its end time |
 | `s.code(x, y, w, {file, lines, diff})` | Height follows the lines. With `diff`, start lines with `+`, `-` or a space |
 | `s.review(x, y, w, {title, n, file, add, del, look, by, status, tone})` | Change-request card, 216 high. `node.status.enter(t)` reveals the pill |
-| `s.zone(x, y, w, h, {title, note, color, solid, dashed, titleAt})` | Boundary behind other objects. x, y is its centre, like every object, not its corner: a zone from x 60 to 1140 and y 200 to 600 is `zone(600, 400, 1080, 400)`. `solid` gives a coloured header. `titleAt: x` centres the title at x |
+| `s.zone(x, y, w, h, {title, note, color, solid, dashed, titleAt})` or `s.zone({around: [objects], title, ...})` | Boundary behind other objects. With `around` it fits its contents. x, y is its centre, like every object, not its corner: a zone from x 60 to 1140 and y 200 to 600 is `zone(600, 400, 1080, 400)`. `solid` gives a coloured header. `titleAt: x` centres the title at x |
 | `s.text(x, y, w, str, {size, align, weight, fill})` | Wrapped paragraph, w = line width |
 | `s.badge(x, y, n, color)` | Number in a circle, when it isn't on a link |
 | `s.pill(x, y, text, tone)` | tones: ok warn bad info plain |

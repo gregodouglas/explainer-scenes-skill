@@ -189,6 +189,46 @@ printf "Kit.diagram({ title: 'x', size: [700, 500], loop: 3 }, d => { d.text(350
 expect "mono text measured in mono"  1 'text "\{user\{name,orders\}\}x" is .*px wider than its 200px width' -- node "$S" check "$OUT/mono.js"
 expect "unknown option refused"    2 'unknown option "--output"'           -- node "$S" still "$OUT/bal.js" --output "$OUT/x.png"
 
+echo "== layout helpers and tidy checks"
+cat > "$OUT/grid.js" <<'JS'
+Kit.diagram({ title: 'Grid', size: [1200, 760], loop: 4 }, d => {
+  const g = d.grid({ cols: 3, top: 300, rowH: 130, rowGap: 140 });
+  const row = r => ['A', 'B', 'C'].map((t, c) => d.box(g.cell(c, r), { icon: 'server', title: t + r, sub: 'one line' }));
+  const a = row(0), b = row(1);
+  d.zone({ around: a, title: 'top' }); d.zone({ around: b, title: 'bottom' });
+  d.sequence([d.link(a[0], a[1]), d.link(a[1], a[2])]);
+});
+JS
+expect "grid + zone around check clean" 0 "ok$" -- node "$S" check "$OUT/grid.js"
+cat > "$OUT/peers.js" <<'JS'
+Kit.diagram({ title: 'Peers', size: [1200, 600], loop: 4 }, d => {
+  const g = d.grid({ cols: 3, top: 300, rowH: 120 });
+  ['Phoenix Project reading', 'Docker', 'Git'].forEach((t, c) => d.box(g.cell(c, 0), { icon: 'file', title: t }).pulse(1));
+});
+JS
+expect "one long title shrinks its row: said" 1 'the 3 boxes in the row at y 360 share one title size, and "Phoenix Project reading" brings it down to' -- node "$S" check "$OUT/peers.js"
+expect "peers svg" 0 "" -- node "$S" svg "$OUT/peers.js" -o "$OUT/peers.svg"
+n="$(grep -o 'data-r="t"[^>]*font-size="[0-9]*"' "$OUT/peers.svg" | grep -o 'font-size="[0-9]*"' | sort -u | wc -l | tr -d ' ')"
+[ "$n" = 1 ] && ok "boxes in a row share one title size" || bad "boxes in a row share one title size" "$n sizes"
+cat > "$OUT/tidy.js" <<'JS'
+Kit.diagram({ title: 'Tidy', size: [1200, 1000], loop: 4 }, d => {
+  d.box(300, 300, 260, 110, { title: 'Top' });
+  d.box(307, 600, 260, 110, { title: 'Below' });
+  const p = d.box(700, 300, 280, 110, { title: 'Wide' });
+  const q = d.box(1000, 300, 260, 110, { title: 'Near' });
+  d.link(p, q);
+  d.zone(400, 820, 500, 200, { title: 'one' }); d.zone(800, 840, 500, 200, { title: 'two' });
+  d.zone(1100, 600, 160, 150, {}); d.box(1100, 600, 140, 80, { title: 'Snug' });
+});
+JS
+expect "column off by a few px"   1 'Below @307,600 is 7px off the column of Top @300,300: give them the same x \(300\)' -- node "$S" check "$OUT/tidy.js"
+expect "row of nearly one width"  1 'the boxes in the row at y 300 are 260, 280 wide: give them one width'                -- node "$S" check "$OUT/tidy.js"
+expect "arrow too short"          1 'shows as an arrowhead and no line: move them about [0-9]+px further apart'           -- node "$S" check "$OUT/tidy.js"
+expect "zones overlap"            1 'zone "one" and zone "two" overlap by [0-9]+px'                                       -- node "$S" check "$OUT/tidy.js"
+expect "zone contents crowd edge" 1 'zone "untitled": its contents are only 10px from its left edge'                      -- node "$S" check "$OUT/tidy.js"
+printf "Kit.diagram({ title: 'x', size: [700, 500], loop: 3 }, d => { d.box(350, 300, 200, 100, { sub: 'no title' }); });\n" > "$OUT/notitle.js"
+expect "box without a title"      1 'box needs a title'                                                                   -- node "$S" check "$OUT/notitle.js"
+
 echo "== README samples check clean"
 for f in "$ROOT"/docs/samples/*.js; do expect "sample $(basename "$f")" 0 "ok$" -- node "$S" check "$f"; done
 
