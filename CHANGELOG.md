@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-17
+
 ### Fixed
 
 - `doctor` reported the browser BLOCKED when Chrome rendered its test page but then crashed while shutting down
