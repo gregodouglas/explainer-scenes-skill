@@ -118,26 +118,17 @@ Kit.diagram({ title: 'How does the page hear about *new messages*?', subtitle: '
 
 // Pattern 6: a plan over time (roadmap, migration, rollout, maturity model). Phases run down the page as bands and
 // tracks run across as columns, so a row is "what happens in this phase" and a column is "what this team does".
-// d.grid places every box, so the columns line up and the boxes share one size; zone({ around }) fits each band to
-// its boxes. A dot walks the timeline on the left, and each phase's boxes pulse as it arrives.
+// d.matrix does all the placing: one grid for every box, a titled band fitted round each row, a numbered timeline
+// on the left that a dot walks, and each phase's boxes pulse as it arrives. Only the words are yours.
 Kit.diagram({ title: 'Moving our apps to *Kubernetes*', subtitle: 'Four phases over a year, and what each team does in each', size: [1200, 'fit'], loop: 8 }, d => {
-  const C = Kit.theme.chapters;
-  const tracks = ['Platform', 'App teams', 'Security'];
-  const phases = [ // [phase, when, one [title, second line, icon] per track]
-    ['Prepare', 'Q1', [['Cluster', 'staging first', 'rack'], ['Containerise', 'a Dockerfile each', 'container'], ['Threat model', 'review the plan', 'shield']]],
-    ['Pilot', 'Q2', [['CI pipeline', 'build and deploy', 'gear'], ['First service', 'billing-api', 'box'], ['Image scans', 'block known CVEs', 'bug']]],
-    ['Migrate', 'Q3', [['Autoscaling', 'per service', 'chart'], ['12 services', 'two a week', 'queue'], ['Network policy', 'deny by default', 'lock']]],
-    ['Operate', 'Q4', [['Runbooks', 'alerts and SLOs', 'bell'], ['Retire VMs', 'old hosts off', 'server'], ['Access review', 'every quarter', 'key']]],
-  ];
-  const g = d.grid({ cols: 3, left: 220, right: 1100, gap: 40, top: 320, rowH: 140, rowGap: 126 });
-  tracks.forEach((name, c) => d.label(g.x(c), 222, name, { size: 24, fill: Kit.theme.muted }));
-  const rows = phases.map(([name, when, cells], r) => {
-    const color = C[r], boxes = cells.map(([title, sub, icon], c) => d.box(g.cell(c, r), { icon, title, sub, color, stack: true, iconSize: 48 }));
-    d.zone({ around: boxes, title: name, note: when, color });
-    return { stop: d.badge(120, g.y(r), r + 1, color), boxes };
+  d.matrix({
+    cols: ['Platform', 'App teams', 'Security'],
+    rows: [['Prepare', 'Q1'], ['Pilot', 'Q2'], ['Migrate', 'Q3'], ['Operate', 'Q4']],
+    cells: [ // one [title, second line, icon] per column
+      [['Cluster', 'staging first', 'rack'], ['Containerise', 'a Dockerfile each', 'container'], ['Threat model', 'review the plan', 'shield']],
+      [['CI pipeline', 'build and deploy', 'gear'], ['First service', 'billing-api', 'box'], ['Image scans', 'block known CVEs', 'bug']],
+      [['Autoscaling', 'per service', 'chart'], ['12 services', 'two a week', 'queue'], ['Network policy', 'deny by default', 'lock']],
+      [['Runbooks', 'alerts and SLOs', 'bell'], ['Retire VMs', 'old hosts off', 'server'], ['Access review', 'every quarter', 'key']],
+    ],
   });
-  const rail = rows.slice(1).map((row, r) => d.link(rows[r].stop, row.stop, { color: Kit.theme.muted }));
-  d.sequence(rail);
-  const each = (8 - .5) / rail.length; // when sequence's dot reaches each stop
-  rows.forEach((row, r) => row.boxes.forEach(b => b.pulse(r ? .2 + (r - 1) * each + Math.min(1.2, each * .78) : .1)));
 });

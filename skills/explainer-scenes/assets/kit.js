@@ -45,6 +45,11 @@ const pillSvg = (x, y, label, tone = 'ok', size = 20) => { // x = left edge, y =
   const [fg, bg] = tones[tone] || tones.plain, w = measure(label, size, 700) + size * 1.4;
   return { w, svg: rect(x, y - size * .85, w, size * 1.7, size * .85, theme[bg]) + text(x + w / 2, y + size * .35, label, { size, weight: 700, fill: theme[fg], anchor: 'middle' }) };
 };
+const cellSpec = v => v == null ? null : typeof v === 'string' ? { title: v } : Array.isArray(v) ? { title: v[0], sub: v[1], icon: v[2] } : v; // 'Title', [title, sub, icon] or {title, ...}
+const fitH = (cells, stack, k) => { // a box height that holds the tallest content in a set, as box() lays it out
+  const icon = cells.some(c => c && c.icon), subs = Math.max(0, ...cells.map(c => c && c.sub ? String(c.sub).split('\n').length : 0)), z = k || (stack ? 48 : 44);
+  return Math.ceil((Math.max((stack && icon ? z + 12 : 0) + 28 + subs * 27, !stack && icon ? z : 0) + 44) / 10) * 10; };
+const finder = boxes => title => { const b = boxes.find(n => n && n.peer && n.peer.title === title); if (!b) throw new Error(`no box titled "${title}": ${boxes.filter(Boolean).map(n => `"${n.peer.title}"`).join(', ')}`); return b; };
 const fit = (str, max, size, weight, font) => { // shrink, never below 18px
   while (size > 18 && measure(str, size, weight, font) > max) size--;
   return size;
@@ -212,6 +217,82 @@ class Scene {
     };
     return g;
   }
+  /* ---------- whole layouts from content: the kit places everything ---------- */
+  /* rows x columns (roadmap, phases by team, maturity model). cells[r][c]: 'Title', [title, sub, icon] or {title, sub, icon, color}; null leaves a cell empty.
+     o: {cols: [heads], rows: [[title, note]], numbered, animate, stack, color, top, left, right, rowH, gap, rowGap} */
+  matrix(o) {
+    if (!o || !Array.isArray(o.cells) || !o.cells.length) throw new Error('matrix needs cells: d.matrix({ cols, rows, cells: [[...], ...] })');
+    const cells = o.cells.map(r => r.map(cellSpec)), nr = cells.length, nc = Math.max(...cells.map(r => r.length), o.cols ? o.cols.length : 0);
+    const rows = (o.rows || []).map(r => Array.isArray(r) ? { title: r[0], note: r[1] } : typeof r === 'string' ? { title: r } : r || {});
+    const zoned = rows.length > 0, room = rows.some(r => r.title) ? 66 : 30, numbered = o.numbered ?? zoned, heads = !!o.cols;
+    const stack = o.stack ?? nc >= 3, flat = cells.flat().filter(Boolean), rowH = o.rowH ?? fitH(flat, stack, o.iconSize);
+    const zoneTop = heads ? 254 : 190, top = o.top ?? zoneTop + (zoned ? room : 30), left = o.left ?? (numbered ? 220 : 100);
+    const g = this.grid({ cols: nc, left, right: o.right ?? this.W - 100, gap: o.gap ?? 40, top, rowH, rowGap: o.rowGap ?? (zoned ? room + 60 : 60) });
+    const color = r => o.color || rows[r]?.color || theme.chapters[r % theme.chapters.length];
+    const out = { grid: g, heads: heads ? o.cols.map((t, c) => this.label(g.x(c), top - (zoned ? room : 30) - 32, t, { size: 24, fill: theme.muted })) : [], zones: [], badges: [], rail: [] };
+    out.boxes = cells.map((row, r) => row.map((s, c) => s && this.box(g.cell(c, r), { stack, iconSize: o.iconSize || (stack ? 48 : 44), color: color(r), ...s })));
+    if (zoned) out.zones = cells.map((_, r) => this.zone({ around: [g.cell(0, r), g.cell(nc - 1, r)], title: rows[r]?.title, note: rows[r]?.note, color: color(r) }));
+    if (numbered) out.badges = cells.map((_, r) => this.badge(left - 100, g.y(r), r + 1, color(r)));
+    if (o.animate !== false) {
+      const pulse = (r, t) => out.boxes[r].forEach(b => b && b.pulse(t));
+      if (numbered && nr > 1) {
+        out.rail = out.badges.slice(1).map((b, r) => this.link(out.badges[r], b, { color: theme.muted }));
+        this.sequence(out.rail); const each = (this.duration - .5) / out.rail.length; // when sequence's dot reaches each badge
+        cells.forEach((_, r) => pulse(r, r ? .2 + (r - 1) * each + Math.min(1.2, each * .78) : .1));
+      } else cells.forEach((_, r) => pulse(r, .2 + r * (this.duration - .6) / nr));
+    }
+    out.get = finder(out.boxes.flat());
+    return out;
+  }
+  /* steps in order (pipeline, request path, how-to): one row, or a snake of rows when they don't fit.
+     steps: 'Title', [title, sub, icon] or {title, sub, icon, color}. o: {labels: [one per arrow], numbered, animate, zone, cols, top, gap, rowGap} */
+  flow(steps, o = {}) {
+    if (!Array.isArray(steps) || steps.length < 2) throw new Error('flow needs two or more steps: d.flow([a, b, c], { labels })');
+    const ss = steps.map(cellSpec), n = ss.length, labels = o.labels || [], numbered = o.numbered !== false, worded = labels.some(Boolean);
+    const widest = Math.max(0, ...labels.map(l => l ? measure(l, 20, 600) + 24 + (numbered ? 38 : 0) : 0)); // a worded label sits above its arrow
+    const gap = o.gap ?? (worded ? Math.max(140, Math.ceil((widest + 50) / 10) * 10) : numbered ? 140 : 80), room = o.zone ? 66 : 0, usable = this.W - 200;
+    let c = Math.min(n, o.cols || 4); while (c > 1 && (usable - gap * (c - 1)) / c < 180) c--;
+    const w = Math.min(300, (usable - gap * (c - 1)) / c), span = c * w + gap * (c - 1), left = (this.W - span) / 2;
+    const stack = o.stack ?? (w < 260 && ss.some(s => s.icon)), rowH = o.rowH ?? fitH(ss, stack, o.iconSize);
+    const g = this.grid({ cols: c, left, right: left + span, gap, top: o.top ?? 230 + room, rowH, rowGap: o.rowGap ?? (worded ? 150 : numbered ? 110 : 80) });
+    const boxes = ss.map((s, i) => { const r = Math.floor(i / c), j = i % c; return this.box(g.cell(r % 2 ? c - 1 - j : j, r), { stack, iconSize: o.iconSize || (stack ? 48 : 44), color: o.color, ...s }); });
+    const links = boxes.slice(1).map((b, i) => this.link(boxes[i], b, { step: numbered ? i + 1 : undefined, label: labels[i] || undefined,
+      labelDy: labels[i] && Math.floor(i / c) === Math.floor((i + 1) / c) ? -34 : undefined }));
+    const zone = o.zone ? this.zone({ around: boxes, title: typeof o.zone === 'string' ? o.zone : undefined, color: o.zoneColor }) : null;
+    if (o.animate !== false) this.sequence(links);
+    return { grid: g, boxes, links, zone, get: finder(boxes) };
+  }
+  /* layers stacked top to bottom (architecture tiers, a network stack): a band per layer, its name on the left.
+     layers: [{title, note, items: [...]}] or [title, items]. Items as in flow.
+     o: {links: [[from title, to title, label], ...] (right-angle links, numbered, a dot walks them in order), numbered, animate, color, gap, rowGap, top} */
+  tiers(layers, o = {}) {
+    if (!Array.isArray(layers) || !layers.length) throw new Error('tiers needs layers: d.tiers([{ title, items: [...] }, ...])');
+    const ls = layers.map(l => Array.isArray(l) ? { title: l[0], items: l[1], note: l[2] } : l).map(l => ({ ...l, items: (l.items || []).map(cellSpec) }));
+    const L = 260, R = this.W - 100, inner = R - L - 60, cx = (L + R) / 2, links = o.links || [];
+    const gap = k => o.gap ?? (k >= 4 ? 30 : 50), wide = k => Math.min(300, (inner - gap(k) * (k - 1)) / Math.max(1, k)), stacked = l => o.stack ?? (wide(l.items.length) < 240 && l.items.some(s => s.icon));
+    const rowH = o.rowH ?? Math.max(...ls.map(l => fitH(l.items, stacked(l), o.iconSize))), rowGap = o.rowGap ?? (links.length ? 150 : 130), top = o.top ?? 250;
+    for (const l of ls) if (wide(l.items.length) < 160) this.warn(`tiers: layer "${l.title}" has ${l.items.length} items, leaving each only ${Math.floor(wide(l.items.length))}px: split that layer, or use fewer items`);
+    const color = i => ls[i].color || o.color || theme.chapters[i % theme.chapters.length];
+    const out = { boxes: [], zones: [], names: [] };
+    ls.forEach((l, i) => {
+      const y = top + i * (rowH + rowGap) + rowH / 2, k = l.items.length, w = wide(k), x0 = cx - (k * w + (k - 1) * gap(k)) / 2 + w / 2, stack = stacked(l);
+      const z = this.zone(cx, y, R - L, rowH + 60, { color: color(i) }); z.band = true; out.zones.push(z); // a full-width band, however few items it holds
+      out.names.push(this.text(170, y - (l.note ? 14 : 0), 140, l.title || '', { size: 24, weight: 700, fill: color(i), align: 'left' }));
+      if (l.note) out.names.push(this.text(170, y + 22, 140, l.note, { size: 19, align: 'left' }));
+      out.boxes.push(l.items.map((s, j) => this.box(x0 + j * (w + gap(k)), y, w, rowH, { stack, iconSize: o.iconSize || (stack ? 48 : 44), color: color(i), ...s })));
+    });
+    out.get = finder(out.boxes.flat());
+    // between layers: the turn runs just outside the first band, and the label sits beside the last leg, where nothing else runs
+    // when two links reach one box, their last legs sit side by side: the labels go on the turn instead
+    out.links = links.map(([a, b, label], i) => { const A = out.get(a), B = out.get(b), dir = Math.sign(B.y - A.y), step = o.numbered === false ? undefined : i + 1;
+      if (!dir) return this.link(A, B, { step, label });
+      const p = A.y + dir * (rowH / 2 + 14), m = A.y + dir * (rowH / 2 + 54), q = B.y - dir * (rowH / 2 + 14), legs = [Math.abs(m - p), Math.abs(B.x - A.x), Math.abs(q - m)], tot = legs[0] + legs[1] + legs[2];
+      const shared = links.filter(l => l[1] === b).length > 1 && legs[1] > 160;
+      return this.link(A, B, { bend: true, from: dir > 0 ? 'bottom' : 'top', to: dir > 0 ? 'top' : 'bottom', bendAt: m, step, label,
+        labelAt: shared ? (legs[0] + legs[1] / 2) / tot : (legs[0] + legs[1] + legs[2] / 2) / tot, labelSide: label && !shared ? 'right' : undefined }); });
+    if (o.animate !== false) { if (out.links.length) this.sequence(out.links); else out.boxes.forEach((row, i) => row.forEach(b => b.pulse(.2 + i * (this.duration - .6) / ls.length))); }
+    return out;
+  }
   /* An object placed within 16px of another's column or row lands on it: a few px out of line is never meant.
      Objects lined up by an edge instead (left, right, top or bottom) stay where they are. */
   snap(n) {
@@ -243,8 +324,9 @@ class Scene {
       for (const r of runs) { if (r.length < 2) continue;
         r.sort((p, q) => p.toward - q.toward || ls.indexOf(p.l) - ls.indexOf(q.l));
         const n = r[0].n, along = r[0].along, lo = n[along] + n.box[along] + 20, hi = n[along] + n.box[along] + n.box[along === 'x' ? 'w' : 'h'] - 20;
-        const sp = Math.min(40, (hi - lo) / (r.length - 1)), half = sp * (r.length - 1) / 2, mid = clamp(r.reduce((a, e) => a + e.pos, 0) / r.length, lo + half, hi - half);
-        r.forEach((e, i) => { e.l.spread[e.k] = mid - half + i * sp - e.pos; moved.add(e.l); });
+        const sp = Math.min(40, (hi - lo) / (r.length - 1)), half = sp * (r.length - 1) / 2, a = r.findIndex(e => Math.abs(e.toward - e.pos) < 2); // a link straight across keeps its place
+        const first = a >= 0 && r[a].pos - a * sp >= lo - .5 && r[a].pos + (r.length - 1 - a) * sp <= hi + .5 ? r[a].pos - a * sp : clamp(r.reduce((s, e) => s + e.pos, 0) / r.length, lo + half, hi - half) - half;
+        r.forEach((e, i) => { e.l.spread[e.k] = first + i * sp - e.pos; moved.add(e.l); });
         for (const dir of [-1, 1]) { // bent links heading the same way would share their middle leg: the one going farther turns nearer this object
           const sub = r.filter(e => e.l.bendable && Math.sign(e.toward - e.pos) === dir).sort((p, q) => Math.abs(q.toward - q.pos) - Math.abs(p.toward - p.pos));
           if (sub.length > 1) sub.forEach((e, i) => { e.l.stagger = (e.s === 'bottom' || e.s === 'right' ? 1 : -1) * (i - (sub.length - 1) / 2) * 28; });
@@ -704,7 +786,7 @@ class Scene {
     const pts = l => Array.from({ length: 21 }, (_, i) => l.at(i / 20)), links = this.nodes.filter(n => n.at && n.from && n.from.x != null);
     const extent = (rs, ps) => { const xs = [...rs.flatMap(r => [r.l, r.r]), ...ps.map(p => p.x)], ys = [...rs.flatMap(r => [r.t, r.b]), ...ps.map(p => p.y)]; return xs.length && { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) }; };
     const r10 = v => Math.round(v / 10) * 10;
-    for (const z of zones) { if (z.lanesGroup) continue; const Z = z.zone, top = Z.head ? Z.head.b : Z.t, mid = r => (r.l + r.r) / 2 > Z.l && (r.l + r.r) / 2 < Z.r && (r.t + r.b) / 2 > Z.t && (r.t + r.b) / 2 < Z.b;
+    for (const z of zones) { if (z.lanesGroup || z.band) continue; const Z = z.zone, top = Z.head ? Z.head.b : Z.t, mid = r => (r.l + r.r) / 2 > Z.l && (r.l + r.r) / 2 < Z.r && (r.t + r.b) / 2 > Z.t && (r.t + r.b) / 2 < Z.b;
       const inner = [...ns.map(R), ...zones.filter(o => o !== z).map(o => o.zone)].filter(r => mid(r) && !(r.l <= Z.l && r.r >= Z.r && r.t <= Z.t && r.b >= Z.b));
       const lp = links.flatMap(pts).filter(p => p.x > Z.l && p.x < Z.r && p.y > top && p.y < Z.b), c = extent(inner, lp), title = `zone "${Z.title || 'untitled'}"`;
       if (!c) { out.push(`${title} has nothing inside it: put its objects in it, or remove it`); continue; }

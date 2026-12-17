@@ -185,6 +185,7 @@ Or by hand:
 ```sh
 S=skills/explainer-scenes/scripts/scenes.mjs
 node $S new my-diagram.js                         # small working starter
+node $S new my-diagram.js --kind matrix           # or flow, tiers, lanes: the kit places everything
 node $S check my-diagram.js                       # fix every line it prints
 node $S still my-diagram.js -o look.png           # look at it
 node $S sheet my-diagram.js -o motion.png         # six moments of the loop, with times

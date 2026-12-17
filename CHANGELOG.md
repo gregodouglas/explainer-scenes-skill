@@ -24,8 +24,14 @@ All notable changes to this project are documented here. The format follows
   balancer or a request and reply pair no longer needs `shift`. `shift: 0` pins an end.
 - `size: [1200, 'fit']`, now the default, sets a diagram's height to what it holds, with room for the footer, and
   every diagram is centred across its width. The examples, starter and README samples use it.
+- Whole layouts from content: `d.flow(steps, { labels })` for steps in order (a row, or a snake of rows),
+  `d.matrix({ cols, rows, cells })` for rows by columns with titled bands and a numbered timeline, and
+  `d.tiers(layers, { links })` for stacked layers with right-angle links between them. Each places every box,
+  numbers and animates the arrows, and returns `get(title)` for links of your own.
+- `scenes new file.js --kind flow|matrix|tiers|lanes` copies a starter built on that layout. SKILL.md opens step 2
+  with a table for picking one.
 - Pattern 6 in `assets/examples/diagrams.js`: a plan over time (roadmap, migration, rollout), phases down the page
-  as bands and teams across as columns, built with `d.grid` and `zone({ around })`.
+  as bands and teams across as columns, built with `d.matrix`.
 
 ### Changed
 

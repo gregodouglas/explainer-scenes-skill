@@ -24,7 +24,7 @@ echo "== toolchain"
 node "$S" doctor || { echo "toolchain not ready"; exit 1; }
 
 echo "== examples: check clean, render a still of every picture"
-for f in "$SKILL"/assets/examples/*.js "$SKILL/assets/starter.js"; do
+for f in "$SKILL"/assets/examples/*.js "$SKILL/assets/starter.js" "$SKILL"/assets/starters/*.js; do
   b="$(basename "$f" .js)"
   expect "check $b" 0 "" -- node "$S" check "$f"
   n="$(node "$S" check "$f" --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).length))')"
@@ -251,6 +251,21 @@ expect "zones overlap"            1 'zone "one" and zone "two" overlap by [0-9]+
 expect "zone contents crowd edge" 1 'zone "untitled": its contents are only 10px from its left edge'                      -- node "$S" check "$OUT/tidy.js"
 printf "Kit.diagram({ title: 'x', size: [700, 500], loop: 3 }, d => { d.box(350, 300, 200, 100, { sub: 'no title' }); });\n" > "$OUT/notitle.js"
 expect "box without a title"      1 'box needs a title'                                                                   -- node "$S" check "$OUT/notitle.js"
+
+echo "== whole layouts"
+for k in flow matrix tiers lanes; do expect "new --kind $k" 0 "" -- node "$S" new "$OUT/kind-$k.js" --kind "$k"; cmp -s "$OUT/kind-$k.js" "$SKILL/assets/starters/$k.js" && ok "--kind $k copies its starter" || bad "--kind $k copies its starter"; done
+expect "new --kind unknown"  2 'no starter "nope": flow, lanes, matrix, tiers' -- node "$S" new "$OUT/kind-x.js" --kind nope
+expect "new with a stray option" 2 'new takes only --kind' -- node "$S" new "$OUT/kind-y.js" --bogus
+cat > "$OUT/layouts.js" <<'JS'
+Kit.diagram({ title: 'Snake', loop: 8 }, d => { d.flow(['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'], { labels: ['a', 'bb', 'ccc', 'dd', 'e', 'ff'] }); });
+Kit.diagram({ title: 'Grid with gaps', loop: 4 }, d => { d.matrix({ cols: ['A', 'B', 'C', 'D'], cells: [['1', null, '3', '4'], [null, '6', '7', null]] }); });
+Kit.diagram({ title: 'Layers', loop: 6 }, d => { const t = d.tiers([['Top', ['Web', 'API', 'Admin', 'Jobs']], ['Bottom', ['Database']]], { links: [['Web', 'Database', 'SQL'], ['Jobs', 'Database', 'SQL']] }); d.label(600, 1000, t.get('API').peer.title); });
+JS
+expect "flow, matrix and tiers check clean" 0 "" -- node "$S" check "$OUT/layouts.js"
+printf "Kit.diagram({ title: 'x', loop: 3 }, d => { d.flow(['A', 'B']).get('C'); });\n" > "$OUT/get.js"
+expect "get names the titles it has" 1 'no box titled "C": "A", "B"' -- node "$S" check "$OUT/get.js"
+printf "Kit.diagram({ title: 'x', loop: 3 }, d => { d.matrix({ cols: ['A'] }); });\n" > "$OUT/nocells.js"
+expect "matrix without cells" 1 'matrix needs cells' -- node "$S" check "$OUT/nocells.js"
 
 echo "== README samples check clean"
 for f in "$ROOT"/docs/samples/*.js; do expect "sample $(basename "$f")" 0 "ok$" -- node "$S" check "$f"; done

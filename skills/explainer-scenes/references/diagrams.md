@@ -9,13 +9,13 @@ Check facts before drawing. Arrow direction is a claim: draw who starts the exch
 
 | The reader wants to know | Layout | Motion |
 |---|---|---|
-| What happens, in what order | Numbered links between boxes, zones for boundaries | `sequence` |
+| What happens, in what order | A straight run of steps: `d.flow`. Through zones or branching: numbered links between boxes (pattern 1) | `sequence` |
 | How options differ | Four: 2x2 panels (pattern 2). Three: columns side by side (pattern 5). Identical layout in each, one line of text each | `send` or `cycle`, different in each panel; one shared event at the same time in every panel shows the difference |
 | Who sends what to whom, in order (protocol, login, API call) | Parties across the top, lifelines, messages down the page with `d.lanes` (pattern 4); `group` for a phase | `sequence` over the messages |
-| What sits on what | Full-width boxes or zones stacked in layers (`diagrams.js` pattern 3) | `cycle` on the links that cross layers |
+| What sits on what | Layers with items and the links between them: `d.tiers`. One full-width box per layer: pattern 3 | `sequence` over the links (`d.tiers` does it), or `cycle` on the links that cross layers |
 | How it gets out of hand, and the fix | Two panels, before on top | Many dots, then few |
 | Who may pass | Links crossing a zone edge at a gate | Allowed dots pass; a refused one stops with `send(t, {to: .4, stay: true})` |
-| What happens when, and who does what (roadmap, migration, rollout) | Phases down the page as bands, one column per team or track, placed with `d.grid` and fitted with `zone({ around })` (pattern 6) | A dot walks a timeline beside the bands; each phase pulses as it arrives |
+| What happens when, and who does what (roadmap, migration, rollout) | Phases down the page as bands, one column per team or track, built with `d.matrix` (pattern 6); options by feature and before/after are the same shape | A dot walks a timeline beside the bands; each phase pulses as it arrives |
 | A loop that never ends (reconcile, OODA, CI) | Three to five boxes in a ring | One dot going round with `sequence` |
 
 ## Limits

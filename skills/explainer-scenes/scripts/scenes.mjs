@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// node scenes.mjs new my-diagram.js   copies a small working starter
+// node scenes.mjs new my-diagram.js [--kind flow|matrix|tiers|lanes]   copies a small working starter
 // node scenes.mjs <check|still|gif|html|svg|sheet|mp4> scenes.js [-o out] [--scene N] [--t SECONDS] [--fps N] [--width 1200] [--audio voice.mp3]
 // node scenes.mjs doctor              says what is installed and what is missing
 // A theme (accent, logo, footer...) comes from --theme file.json, else SCENES_THEME, else scenes-theme.json beside the scene file.
@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const PRESETS = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'themes');
 const presetNames = () => { try { return readdirSync(PRESETS).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort(); } catch { return []; } };
-const USAGE = `usage: scenes.mjs new file.js
+const USAGE = `usage: scenes.mjs new file.js [--kind ${['flow', 'matrix', 'tiers', 'lanes'].join('|')}]
        scenes.mjs <check|still|gif|html|svg|sheet|mp4> file.js [-o out] [--scene N] [--t S] [--fps N] [--width PX] [--audio file] [--theme file.json] [--json]
        scenes.mjs doctor | --version
 theme: --theme file.json, else SCENES_THEME, else scenes-theme.json beside the scene file
@@ -60,7 +60,10 @@ if (['-h', '--help', 'help'].includes(cmd)) { console.log(USAGE); process.exit(0
 if (!NODE_OK) { console.error(`Node ${process.version} is too old: scenes.mjs needs Node 22 or newer`); process.exit(2); }
 if (cmd === 'new' && src) {
   if (existsSync(src)) { console.error(`${src} already exists`); process.exit(2); }
-  writeFileSync(src, readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'starter.js'))); console.log(src); process.exit(0);
+  const assets = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets'), kinds = readdirSync(join(assets, 'starters')).filter(f => f.endsWith('.js')).map(f => f.slice(0, -3)).sort();
+  const kind = opt('--kind'); if (rest.length && (rest[0] !== '--kind' || !kind || rest.length > 2)) { console.error(`new takes only --kind: ${kinds.join(', ')}`); process.exit(2); }
+  if (kind && !kinds.includes(kind)) { console.error(`no starter "${kind}": ${kinds.join(', ')}`); process.exit(2); }
+  writeFileSync(src, readFileSync(kind ? join(assets, 'starters', kind + '.js') : join(assets, 'starter.js'))); console.log(src); process.exit(0);
 }
 if (!['gif', 'html', 'check', 'still', 'sheet', 'svg', 'mp4'].includes(cmd) || !src) { console.error(USAGE); process.exit(2); }
 for (let i = 0; i < rest.length; i++) { // a misspelt option would otherwise be ignored without a word

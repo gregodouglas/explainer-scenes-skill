@@ -13,9 +13,23 @@ Kit.scene({ title: 'Plain *accent*', chapter: [2, 9, 'Networking'], duration: 8 
 ```
 `Kit.scene` is a 1920x1080 narrated scene. `chapter` is [number, total, label], optional. Below, `s` is either one.
 
+## Whole layouts
+
+For the four common shapes, give the content and the kit places everything: one size for every box, aligned columns, fitted bands, numbered arrows and the animation. A cell or step is `'Title'`, `[title, second line, icon]` or `{ title, sub, icon, color }`. Each returns its boxes and `get(title)`, so you can add a link of your own: `d.link(m.get('API'), m.get('Queue'))`.
+
+```js
+d.flow([['Push', 'to main', 'box'], ['Build', 'an image', 'gear'], 'Deploy'], { labels: ['webhook', 'image'] });
+d.matrix({ cols: ['Ops', 'Devs'], rows: [['Phase 1', 'Q1'], ['Phase 2', 'Q2']], cells: [[a, b], [c, null]] });
+d.tiers([{ title: 'Edge', note: 'public', items: [...] }, { title: 'App', items: [...] }], { links: [['Load balancer', 'API', 'HTTPS']] });
+```
+- `flow(steps, o)`: one row, or a snake of rows when the steps don't fit (four to a row at most; `cols` sets fewer). `labels` has one entry per arrow; the words sit above a sideways arrow. `numbered: false` drops the step badges, `zone: 'title'` puts a zone round it. A dot walks the steps.
+- `matrix(o)`: `cells[row][col]`, `null` for an empty cell. `cols` are the heads, `rows` are `[title, note]` for a titled band round each row, and numbered rows get a timeline on the left that a dot walks, each row pulsing as it arrives. Leave out `rows` for a plain grid; `numbered: false` drops the timeline. `stack` (icon above the title) is on from three columns.
+- `tiers(layers, o)`: a full-width band per layer, its name and note on the left, items centred in it. `links: [[from title, to title, label]]` draws numbered right-angle links between layers, labelled beside their last leg, and a dot walks them in order; without links each layer pulses in turn.
+- All three take `animate: false`, when you add a `d.sequence` of your own, and `color` for one colour throughout.
+
 ## Placing objects
 
-Don't work out positions by hand: positions typed one by one drift a few pixels apart and boxes end up in slightly different sizes. Put rows and columns on a grid, and fit zones to what they hold.
+For any other shape, don't work out positions by hand: positions typed one by one drift a few pixels apart and boxes end up in slightly different sizes. Put rows and columns on a grid, and fit zones to what they hold.
 
 ```js
 const g = d.grid({ cols: 3, top: 300, rowH: 130 });   // defaults: left 100, right W - 100, gap 80, rowGap 80
