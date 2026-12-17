@@ -137,7 +137,20 @@ Kit.diagram({ title: 'x', size: [1200, 900], loop: 3 }, d => {
   d.link(a, q, { bend: true, step: 1, label: 'put' }); d.link(q, w, { bend: true, step: 2, label: 'take' });
 });
 EOF2
-expect "links that merge are reported" 1 "run along the same line" -- node "$S" check "$OUT/merge.js"
+expect "links meeting at one point spread apart" 0 "ok$" -- node "$S" check "$OUT/merge.js"
+sed 's/label: .put. }/label: "put", shift: 0 }/; s/label: .take. }/label: "take", shift: 0 }/' "$OUT/merge.js" > "$OUT/merge-pinned.js"
+expect "links pinned by hand that merge are reported" 1 "run along the same line" -- node "$S" check "$OUT/merge-pinned.js"
+cat > "$OUT/fan.js" <<'EOF2'
+Kit.diagram({ title: 'Fan out', size: [1200, 760], loop: 4 }, d => {
+  const lb = d.box(600, 280, 300, 110, { icon: 'balancer', title: 'Load balancer' });
+  const g = d.grid({ cols: 2, top: 500, rowH: 110, gap: 240, left: 160, right: 1040 });
+  const a = d.box(g.cell(0, 0), { icon: 'server', title: 'Web A' }), b = d.box(g.cell(1, 0), { icon: 'server', title: 'Web B' });
+  d.sequence([d.link(lb, a, { bend: true, from: 'bottom', to: 'top' }), d.link(lb, b, { bend: true, from: 'bottom', to: 'top' })]);
+});
+EOF2
+expect "fan-out from one side spreads" 0 "ok$" -- node "$S" check "$OUT/fan.js"
+sed 's/left: 160, right: 1040/left: 100, right: 560/' "$OUT/fan.js" > "$OUT/fan-left.js"
+node "$S" check "$OUT/fan-left.js" | grep -Eq 'same line|runs behind|passes through' && bad "fan-out to one side: legs staggered" "$(node "$S" check "$OUT/fan-left.js")" || ok "fan-out to one side: legs staggered"
 cat > "$OUT/tight.js" <<'EOF2'
 Kit.diagram({ title: 'x', footer: 'example.com', size: [1200, 600], loop: 3 }, d => {
   d.zone(600, 375, 1080, 320, { title: 'z' });
@@ -221,7 +234,10 @@ Kit.diagram({ title: 'Tidy', size: [1200, 1000], loop: 4 }, d => {
   d.zone(1100, 600, 160, 150, {}); d.box(1100, 600, 140, 80, { title: 'Snug' });
 });
 JS
-expect "column off by a few px"   1 'Below @307,600 is 7px off the column of Top @300,300: give them the same x \(300\)' -- node "$S" check "$OUT/tidy.js"
+expect "column off by a few px: snapped, not reported" 1 '' -- node "$S" check "$OUT/tidy.js"
+node "$S" check "$OUT/tidy.js" | grep -q 'off the column' && bad "snapped box still reported" || ok "snapped box not reported"
+expect "tidy svg" 0 "" -- node "$S" svg "$OUT/tidy.js" -o "$OUT/tidy.svg"
+grep -q 'translate(300.00 600.00)' "$OUT/tidy.svg" && ok "box 7px off its column lands on it" || bad "box 7px off its column lands on it"
 expect "row of nearly one width"  1 'the boxes in the row at y 300 are 260, 280 wide: give them one width'                -- node "$S" check "$OUT/tidy.js"
 expect "arrow too short"          1 'shows as an arrowhead and no line: move them about [0-9]+px further apart'           -- node "$S" check "$OUT/tidy.js"
 expect "zones overlap"            1 'zone "one" and zone "two" overlap by [0-9]+px'                                       -- node "$S" check "$OUT/tidy.js"

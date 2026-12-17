@@ -68,7 +68,8 @@ with a problem count. A first draft might get:
 It looks for:
 
 - **Layout**: overlaps, objects in the margin, text too wide for its box, labels and objects on a zone edge or over a
-  zone title, objects a few pixels out of line, boxes in a row of nearly one size, zones overlapping.
+  zone title, boxes in a row of nearly one size, zones overlapping. Objects a few pixels out of line are lined up for you,
+  and links leaving one side of an object at one point are spread apart.
 - **Arrows**: links running behind objects, doubling back through their own ends, crossing a zone title, two links
   merging into one line, labels that hide most of a short arrow, and arrows too short to show a line.
 - **Message flows**: labels too wide for the gap between lifelines, lifelines crossing a title, objects on a lifeline.

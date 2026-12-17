@@ -27,6 +27,7 @@ d.zone({ around: [a, b, c], title: 'cluster' });        // the zone fits its con
 - `g.x(c)` and `g.y(r)` are column and row centres; `g.w` and `g.h` are the cell size. `rowH: [130, 200]` gives rows of different heights.
 - The default left and right (100 and W - 100) leave room for a zone round the grid inside the 60px margin. When each row gets its own titled zone, set `rowGap` to 130 or more so the zones don't touch.
 - `box`, `zone`, `browser` and `terminal` take a cell in place of `x, y, w, h`. `zone({ around, pad, solid })` takes objects, cells or other zones.
+- An object placed within 16px of another's column or row is moved onto it, so near misses line up on their own. Objects lined up by an edge instead (left, right, top or bottom) stay put.
 - Boxes of one size, or side by side in one row, share one title size and one second-line size, the smallest any of them needs. `check` says when one long title brings them all down.
 
 ## Objects
@@ -59,9 +60,10 @@ d.zone({ around: [a, b, c], title: 'cluster' });        // the zone fits its con
   - `bendAt: 300` puts the middle leg at x = 300 (left/right ends) or y = 300 (top/bottom ends). Use it to run a long link down an empty gutter between columns.
   - one end on a side, one on top or bottom: a single corner.
 - `step: 3, label: 'save'` puts a numbered label on the link. Move it with `labelAt` (0 to 1), `labelDx`, `labelDy`. `\n` makes two lines. Leave at least 60px more space between objects than the label is wide, or it hides the arrow.
-- `labelSide: 'left' | 'right'` puts the step badge on the line and the words to that side. Two parallel links (`shift: -40` and `shift: 40`, straight) get this on their own: a vertical pair's labels go to the outside, a horizontal pair's above and below. Stagger them with `labelAt` (.38 and .62) so they don't sit level.
-- Two links sharing a channel or the last stretch into the same side of a node read as one line; `check` reports it. Give one a different `to` side, `shift` or `bendAt`.
-- `shift` moves both ends sideways, along the side they sit on, for a request and reply pair: `link(a, b, {shift: -22})`, `link(b, a, {shift: 22})`. `shiftFrom` / `shiftTo` move one end, so several links can leave the same side. Don't shift an end that is already lined up: it moves off the straight line.
+- `labelSide: 'left' | 'right'` puts the step badge on the line and the words to that side. Two parallel straight links (spread for you, or `shift: -40` and `shift: 40`) get this on their own: a vertical pair's labels go to the outside, a horizontal pair's above and below. Stagger them with `labelAt` (.38 and .62) so they don't sit level.
+- Links that leave or reach one side of a node at the same point are spread 40px apart for you, in the order of their other ends so they don't cross: a fan-out from a load balancer, a request and its reply, several arrows into one queue. Bent links heading the same way also get their middle legs staggered. Leave `shift` off and let this happen.
+- Two links that still share a channel read as one line; `check` reports it. Give one a different `to` side or a `bendAt`.
+- `shift` (both ends), `shiftFrom` and `shiftTo` (one end) move an end sideways along its side by hand, and switch off the spreading for that end; `shift: 0` pins it where it is. Don't shift an end that is already lined up: it moves off the straight line.
 - `speed` sets the flow in px/s (60). `still: true` stops it.
 - `.cycle({n, trips, label, color})` keeps dots moving round the loop without a seam: constant traffic.
 - `s.sequence([link1, link2, ...])` sends one dot through the links in order, once per loop, and pulses each label and target. With n links and a loop of L seconds, step k (from 1) starts at about 0.2 + (k - 1) × (L - 0.5) / n seconds, so `--t` with that value shows the dot on step k.

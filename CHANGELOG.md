@@ -17,6 +17,11 @@ All notable changes to this project are documented here. The format follows
 - `check` reports objects a few pixels out of line with the x or y to use, boxes in a row or column of nearly one
   size, arrows too short to show a line, zones that overlap or reach into the margin, and zone contents crowding
   an edge or sitting off centre.
+- Objects placed within 16px of another's column or row are moved onto it, so small slips line up without a
+  `check` round. Objects lined up by an edge stay put.
+- Links that leave or reach one side of an object at the same point are spread 40px apart, ordered by their other
+  ends so they don't cross, and bent links heading the same way get staggered middle legs. A fan-out from a load
+  balancer or a request and reply pair no longer needs `shift`. `shift: 0` pins an end.
 - Pattern 6 in `assets/examples/diagrams.js`: a plan over time (roadmap, migration, rollout), phases down the page
   as bands and teams across as columns, built with `d.grid` and `zone({ around })`.
 

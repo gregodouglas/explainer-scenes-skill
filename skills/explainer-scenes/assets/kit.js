@@ -69,6 +69,7 @@ class Node {
     this.el.innerHTML = svg;
     (opts.parent || scene.layers[opts.layer || 'nodes']).appendChild(this.el);
     scene.nodes.push(this);
+    if (opts.part && !opts.child) scene.snap(this);
   }
   set(prop, t, dur, from, to, e = 'inOut') {
     (this.tracks[prop] ||= []).push({ t, dur, from, to, e });
@@ -188,8 +189,8 @@ class Scene {
     const ts = fit(o.title, room, 26, 700, theme.sans), ss = subs.map(l => fit(l, room, 20, 500, theme.sans));
     s += text(tx, ty + 23, o.title, { size: ts, weight: 700, anchor }).replace('<text', '<text data-r="t"');
     subs.forEach((l, i) => s += text(tx, ty + 51 + i * 27, l, { size: ss[i], fill: theme.muted, anchor }).replace('<text', '<text data-r="s"'));
-    const nd = this.node(x, y, s, w, h); // settle() gives boxes of one size, or in one row, the same text sizes
-    Object.assign(nd, { part: true, peer: { w, h, ts, ss: Math.min(20, ...ss), title: o.title, room } });
+    const nd = this.node(x, y, s, w, h, { part: true }); // settle() gives boxes of one size, or in one row, the same text sizes
+    Object.assign(nd, { peer: { w, h, ts, ss: Math.min(20, ...ss), title: o.title, room } });
     return nd;
   }
   /* Equal columns and rows, so objects line up and share one size. Cells are {x, y, w, h}, centred like every object:
@@ -209,8 +210,50 @@ class Scene {
     };
     return g;
   }
+  /* An object placed within 16px of another's column or row lands on it: a few px out of line is never meant.
+     Objects lined up by an edge instead (left, right, top or bottom) stay where they are. */
+  snap(n) {
+    if (!this.diagram) return;
+    const near = (k, dim, apart) => {
+      const s = k === 'x' ? 'x' : 'y', ok = m => { const d = Math.abs(m[k] - n[k]); return d > .5 && d <= 16 && apart(m)
+        && Math.abs(m[k] + m.box[s] - n[k] - n.box[s]) >= 1.5 && Math.abs(m[k] + m.box[s] + m.box[dim] - n[k] - n.box[s] - n.box[dim]) >= 1.5; };
+      const ms = this.nodes.filter(m => m !== n && m.part && !m.child && ok(m)).sort((p, q) => Math.abs(p[k] - n[k]) - Math.abs(q[k] - n[k]));
+      if (ms.length) n[k] = ms[0][k];
+    };
+    near('x', 'w', m => Math.abs(m.y - n.y) > (m.full.h + n.full.h) / 2 - 10);
+    near('y', 'h', m => Math.abs(m.x - n.x) > (m.full.w + n.full.w) / 2 - 10);
+  }
+  /* Links that leave (or reach) one side of an object at one point read as one line: fan them out 40px apart,
+     ordered by where their other ends are, so they don't cross. Ends given a shift by hand are left alone. */
+  spread() {
+    const ls = this.nodes.filter(n => n.route && !n.lane && !n.fixed), groups = new Map();
+    for (const l of ls) for (const k of ['from', 'to']) {
+      const n = l[k], e = l.ends[k], other = k === 'from' ? l.to : l.from;
+      if (!n || !n.box || !n.box.w || l.given[k] != null) continue;
+      const along = e.s === 'left' || e.s === 'right' ? 'y' : 'x', key = this.nodes.indexOf(n) + ':' + e.s;
+      const toward = along === 'x' ? other.x + other.box.x + other.box.w / 2 : other.y + other.box.y + other.box.h / 2;
+      (groups.get(key) || groups.set(key, []).get(key)).push({ l, k, n, along, s: e.s, pos: e[along], toward });
+    }
+    const moved = new Set();
+    for (const g of groups.values()) {
+      g.sort((p, q) => p.pos - q.pos);
+      const runs = [[g[0]]]; for (const e of g.slice(1)) { const r = runs[runs.length - 1]; if (e.pos - r[r.length - 1].pos < 20) r.push(e); else runs.push([e]); }
+      for (const r of runs) { if (r.length < 2) continue;
+        r.sort((p, q) => p.toward - q.toward || ls.indexOf(p.l) - ls.indexOf(q.l));
+        const n = r[0].n, along = r[0].along, lo = n[along] + n.box[along] + 20, hi = n[along] + n.box[along] + n.box[along === 'x' ? 'w' : 'h'] - 20;
+        const sp = Math.min(40, (hi - lo) / (r.length - 1)), half = sp * (r.length - 1) / 2, mid = clamp(r.reduce((a, e) => a + e.pos, 0) / r.length, lo + half, hi - half);
+        r.forEach((e, i) => { e.l.spread[e.k] = mid - half + i * sp - e.pos; moved.add(e.l); });
+        for (const dir of [-1, 1]) { // bent links heading the same way would share their middle leg: the one going farther turns nearer this object
+          const sub = r.filter(e => e.l.bendable && Math.sign(e.toward - e.pos) === dir).sort((p, q) => Math.abs(q.toward - q.pos) - Math.abs(p.toward - p.pos));
+          if (sub.length > 1) sub.forEach((e, i) => { e.l.stagger = (e.s === 'bottom' || e.s === 'right' ? 1 : -1) * (i - (sub.length - 1) / 2) * 28; });
+        }
+      }
+    }
+    for (const l of moved) l.route();
+  }
   /* After the picture is built: boxes of one size, or side by side in one row, get one title size and one second-line size. */
   settle() {
+    if (this.diagram) this.spread();
     const bs = this.nodes.filter(n => n.peer), up = bs.map((_, i) => i), find = i => up[i] === i ? i : (up[i] = find(up[i]));
     const near = (a, b) => Math.abs(a - b) < 1;
     bs.forEach((a, i) => bs.forEach((b, j) => { if (j > i && near(a.peer.h, b.peer.h) && (near(a.peer.w, b.peer.w) || near(a.y, b.y))) up[find(j)] = find(i); }));
@@ -413,33 +456,55 @@ class Scene {
   /* Straight or elbowed path between two nodes. o: {from,to:'left|right|top|bottom', bend, kind:'road'|'line'|'arrow', color, at: position 0-1 of the gate} */
   link(a, b, o = {}) {
     const abs = n => ({ l: n.x + n.box.x, r: n.x + n.box.x + n.box.w, t: n.y + n.box.y, b: n.y + n.box.y + n.box.h, low: n.y + n.full.y + n.full.h, cx: n.x + n.box.x + n.box.w / 2, cy: n.y + n.box.y + n.box.h / 2 });
-    const A = abs(a), B = abs(b), gapX = Math.max(B.l - A.r, A.l - B.r), gapY = Math.max(B.t - A.b, A.t - B.b), horiz = gapX >= gapY;
-    // when the smaller node's centre lies within the other's side, both ends share it so the link is straight
-    const share = (lo, hi, c) => { const [m, n] = A[hi] - A[lo] < B[hi] - B[lo] ? [A, B] : [B, A]; return m[c] > n[lo] + 30 && m[c] < n[hi] - 30 ? m[c] : null; };
-    const sy0 = o.bend ? null : share('t', 'b', 'cy'), sx0 = o.bend ? null : share('l', 'r', 'cx');
-    const side = (S, O, forced) => {
-      const s = forced || (horiz ? (O.cx > S.cx ? 'right' : 'left') : (O.cy > S.cy ? 'bottom' : 'top')), pad = 14;
-      const iy = Math.min(40, (S.b - S.t) / 2), ix = Math.min(40, (S.r - S.l) / 2);
-      return s === 'right' || s === 'left' ? { s, x: s === 'right' ? S.r + pad : S.l - pad, y: o.bend ? S.cy : sy0 ?? clamp(O.cy, S.t + iy, S.b - iy) } : { s, y: s === 'bottom' ? S.low + pad : S.t - pad, x: o.bend ? S.cx : sx0 ?? clamp(O.cx, S.l + ix, S.r - ix) };
-    };
-    const p = side(A, B, o.from), q = side(B, A, o.to), kind = o.kind || (this.diagram ? 'flow' : 'road'), c = o.color || (kind === 'road' ? theme.road : theme.chapters[1]);
-    const nudge = (e, v = 0) => { if (e.s === 'left' || e.s === 'right') e.y += v; else e.x += v; };
-    nudge(p, o.shiftFrom ?? o.shift); nudge(q, o.shiftTo ?? o.shift);
-    let d = `M${p.x} ${p.y}L${q.x} ${q.y}`;
-    if (o.bend && (Math.abs(p.x - q.x) > 2 && Math.abs(p.y - q.y) > 2 || p.s === q.s)) {
-      // the middle leg sits halfway, or outside both ends when they leave the same side, or at bendAt (x for left/right, y for top/bottom)
-      const h1 = p.s === 'left' || p.s === 'right', h2 = q.s === 'left' || q.s === 'right', sx = Math.sign(q.x - p.x), sy = Math.sign(q.y - p.y), out = o.bendOut ?? 48;
-      const mid = (a, b, lo) => o.bendAt ?? (p.s === q.s ? (lo ? Math.min(a, b) - out : Math.max(a, b) + out) : (a + b) / 2), sg = v => Math.sign(v) || 1;
-      if (h1 && h2) { const m = mid(p.x, q.x, p.s === 'left'), s1 = sg(m - p.x), s2 = sg(q.x - m), r = Math.min(26, Math.abs(q.y - p.y) / 2, Math.abs(m - p.x), Math.abs(q.x - m)); d = `M${p.x} ${p.y}H${m - s1 * r}Q${m} ${p.y} ${m} ${p.y + sy * r}V${q.y - sy * r}Q${m} ${q.y} ${m + s2 * r} ${q.y}H${q.x}`; }
-      else if (!h1 && !h2) { const m = mid(p.y, q.y, p.s === 'top'), s1 = sg(m - p.y), s2 = sg(q.y - m), r = Math.min(26, Math.abs(q.x - p.x) / 2, Math.abs(m - p.y), Math.abs(q.y - m)); d = `M${p.x} ${p.y}V${m - s1 * r}Q${p.x} ${m} ${p.x + sx * r} ${m}H${q.x - sx * r}Q${q.x} ${m} ${q.x} ${m + s2 * r}V${q.y}`; }
-      else if (h1) { const r = 26; d = `M${p.x} ${p.y}H${q.x - sx * r}Q${q.x} ${p.y} ${q.x} ${p.y + sy * r}V${q.y}`; }
-      else { const r = 26; d = `M${p.x} ${p.y}V${q.y - sy * r}Q${p.x} ${q.y} ${p.x + sx * r} ${q.y}H${q.x}`; }
-    }
+    const kind = o.kind || (this.diagram ? 'flow' : 'road'), c = o.color || (kind === 'road' ? theme.road : theme.chapters[1]);
     const pointed = kind === 'arrow' || kind === 'flow', sw = o.width || (kind === 'road' ? 24 : kind === 'flow' ? 4 : 5);
-    const nd = new Node(this, 0, 0, `<path d="${d}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>` + (pointed ? `<path class="h" d="${kind === 'flow' ? 'M-13-9L2 0L-13 9' : 'M-17-11L3 0L-17 11'}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>` : ''), { x: 0, y: 0, w: 0, h: 0 }, { layer: 'links', link: true });
-    const path = nd.el.querySelector('path'), head = nd.el.querySelector('.h'), len = path.getTotalLength();
+    const nd = new Node(this, 0, 0, `<path fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>` + (pointed ? `<path class="h" d="${kind === 'flow' ? 'M-13-9L2 0L-13 9' : 'M-17-11L3 0L-17 11'}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>` : ''), { x: 0, y: 0, w: 0, h: 0 }, { layer: 'links', link: true });
+    const path = nd.el.querySelector('path'), head = nd.el.querySelector('.h');
+    let len = 0;
     const at = f => path.getPointAtLength(clamp(f, 0, 1) * len);
-    Object.assign(nd, { at, len, from: a, to: b, pointed });
+    const given = { from: o.shiftFrom ?? o.shift, to: o.shiftTo ?? o.shift }; // set by hand; otherwise settle() may spread this end
+    Object.assign(nd, { at, from: a, to: b, pointed, given, spread: { from: 0, to: 0 }, bendable: o.bend && o.bendAt == null });
+    /* where the ends sit and the path between them; settle() runs it again after spreading ends that share a point */
+    nd.route = () => {
+      const A = abs(a), B = abs(b), gapX = Math.max(B.l - A.r, A.l - B.r), gapY = Math.max(B.t - A.b, A.t - B.b), horiz = gapX >= gapY;
+      // when the smaller node's centre lies within the other's side, both ends share it so the link is straight
+      const share = (lo, hi, c) => { const [m, n] = A[hi] - A[lo] < B[hi] - B[lo] ? [A, B] : [B, A]; return m[c] > n[lo] + 30 && m[c] < n[hi] - 30 ? m[c] : null; };
+      const sy0 = o.bend ? null : share('t', 'b', 'cy'), sx0 = o.bend ? null : share('l', 'r', 'cx');
+      const side = (S, O, forced) => {
+        const s = forced || (horiz ? (O.cx > S.cx ? 'right' : 'left') : (O.cy > S.cy ? 'bottom' : 'top')), pad = 14;
+        const iy = Math.min(40, (S.b - S.t) / 2), ix = Math.min(40, (S.r - S.l) / 2);
+        return s === 'right' || s === 'left' ? { s, x: s === 'right' ? S.r + pad : S.l - pad, y: o.bend ? S.cy : sy0 ?? clamp(O.cy, S.t + iy, S.b - iy) } : { s, y: s === 'bottom' ? S.low + pad : S.t - pad, x: o.bend ? S.cx : sx0 ?? clamp(O.cx, S.l + ix, S.r - ix) };
+      };
+      const p = side(A, B, o.from), q = side(B, A, o.to);
+      nd.ends = { from: { ...p }, to: { ...q } };
+      const nudge = (e, v = 0) => { if (e.s === 'left' || e.s === 'right') e.y += v; else e.x += v; };
+      nudge(p, given.from ?? nd.spread.from); nudge(q, given.to ?? nd.spread.to);
+      let d = `M${p.x} ${p.y}L${q.x} ${q.y}`;
+      if (o.bend && (Math.abs(p.x - q.x) > 2 && Math.abs(p.y - q.y) > 2 || p.s === q.s)) {
+        // the middle leg sits halfway, or outside both ends when they leave the same side, or at bendAt (x for left/right, y for top/bottom)
+        const h1 = p.s === 'left' || p.s === 'right', h2 = q.s === 'left' || q.s === 'right', sx = Math.sign(q.x - p.x), sy = Math.sign(q.y - p.y), out = o.bendOut ?? 48;
+        const mid = (a, b, lo) => (o.bendAt ?? (p.s === q.s ? (lo ? Math.min(a, b) - out : Math.max(a, b) + out) : (a + b) / 2)) + (o.bendAt == null ? nd.stagger || 0 : 0), sg = v => Math.sign(v) || 1;
+        if (h1 && h2) { const m = mid(p.x, q.x, p.s === 'left'), s1 = sg(m - p.x), s2 = sg(q.x - m), r = Math.min(26, Math.abs(q.y - p.y) / 2, Math.abs(m - p.x), Math.abs(q.x - m)); d = `M${p.x} ${p.y}H${m - s1 * r}Q${m} ${p.y} ${m} ${p.y + sy * r}V${q.y - sy * r}Q${m} ${q.y} ${m + s2 * r} ${q.y}H${q.x}`; }
+        else if (!h1 && !h2) { const m = mid(p.y, q.y, p.s === 'top'), s1 = sg(m - p.y), s2 = sg(q.y - m), r = Math.min(26, Math.abs(q.x - p.x) / 2, Math.abs(m - p.y), Math.abs(q.y - m)); d = `M${p.x} ${p.y}V${m - s1 * r}Q${p.x} ${m} ${p.x + sx * r} ${m}H${q.x - sx * r}Q${q.x} ${m} ${q.x} ${m + s2 * r}V${q.y}`; }
+        else if (h1) { const r = 26; d = `M${p.x} ${p.y}H${q.x - sx * r}Q${q.x} ${p.y} ${q.x} ${p.y + sy * r}V${q.y}`; }
+        else { const r = 26; d = `M${p.x} ${p.y}V${q.y - sy * r}Q${p.x} ${q.y} ${p.x + sx * r} ${q.y}H${q.x}`; }
+      }
+      path.setAttribute('d', d); len = nd.len = path.getTotalLength(); nd.sig = null;
+      if (o.label || o.step) {
+        const ls = o.label ? String(o.label).split('\n') : [], fs = 20, tw = Math.max(0, ...ls.map(l => measure(l, fs, 600))), bw = (o.step ? 38 : 0) + (ls.length ? tw + 24 : 0), bh = Math.max(38, ls.length * 26 + 12), la = o.labelAt ?? .5, m = at(la);
+        // a shifted straight link has a partner beside it: keep the label off the partner, on the outside
+        const moved = given.from || given.to || nd.spread.from || nd.spread.to;
+        const m0 = at(clamp(la - .02, 0, 1)), m1 = at(clamp(la + .02, 0, 1)), vert = Math.abs(m1.x - m0.x) < Math.abs(m1.y - m0.y), auto = moved && !o.bend && o.labelDx == null && o.labelDy == null;
+        const sideOf = o.labelSide || (auto && vert && ls.length ? (m.x < (A.cx + B.cx) / 2 ? 'left' : 'right') : null), dy = o.labelDy ?? (auto && !vert ? (m.y < (A.cy + B.cy) / 2 ? -26 : 26) : 0);
+        const flip = sideOf === 'left' && o.step, cxStep = flip ? bw / 2 - 19 : -bw / 2 + 19, tx = -bw / 2 + (o.step && !flip ? 47 : 12);
+        const svg = (ls.length ? rect(-bw / 2, -bh / 2, bw, bh, 19, theme.card, theme.line, 1.5) : '') + (o.step ? `<circle cx="${cxStep}" r="19" fill="${o.stepColor || theme.accent}"/>` + text(cxStep, 7.5, o.step, { size: 21, weight: 800, fill: onColor(o.stepColor || theme.accent), anchor: 'middle' }) : '')
+          + ls.map((l, i) => text(tx, -ls.length * 13 + i * 26 + 20, l, { size: fs, weight: 600 })).join('');
+        const dx = o.labelDx ?? (sideOf ? (sideOf === 'right' ? 1 : -1) * (o.step ? bw / 2 - 19 : bw / 2 + 10) : 0); // the badge sits on the line, the words to that side
+        if (!nd.tag) nd.tag = this.node(m.x + dx, m.y + dy, svg, bw, bh, { layer: 'top', tagOf: nd });
+        else { Object.assign(nd.tag, { x: m.x + dx, y: m.y + dy, sig: null }); nd.tag.el.innerHTML = svg; }
+      }
+    };
+    nd.route();
     const beats = Math.max(1, Math.round((o.speed || 60) * this.duration / 24)); // whole dashes per loop, so the last frame meets the first
     nd.custom = t => {
       if (kind === 'flow' && !nd.tracks.p) { path.setAttribute('stroke-linecap', 'butt'); path.setAttribute('stroke-dasharray', '14 10'); const off = o.still ? 0 : -((t / this.duration * beats) % 1) * 24; path.setAttribute('stroke-dashoffset', off.toFixed(2)); if (head) { const e = at(1), b4 = at(1 - 6 / len); head.setAttribute('transform', `translate(${e.x} ${e.y}) rotate(${Math.atan2(e.y - b4.y, e.x - b4.x) * 180 / Math.PI})`); } return 'f' + off.toFixed(2); }
@@ -448,17 +513,6 @@ class Scene {
       if (head) { const e = at(pr), b4 = at(pr - 6 / len); head.setAttribute('transform', `translate(${e.x} ${e.y}) rotate(${Math.atan2(e.y - b4.y, e.x - b4.x) * 180 / Math.PI})`); head.style.display = pr < .05 ? 'none' : ''; }
       return 'p' + pr.toFixed(4);
     };
-    if (o.label || o.step) {
-      const ls = o.label ? String(o.label).split('\n') : [], fs = 20, tw = Math.max(0, ...ls.map(l => measure(l, fs, 600))), bw = (o.step ? 38 : 0) + (ls.length ? tw + 24 : 0), bh = Math.max(38, ls.length * 26 + 12), la = o.labelAt ?? .5, m = at(la);
-      // a shifted straight link has a partner beside it: keep the label off the partner, on the outside
-      const m0 = at(clamp(la - .02, 0, 1)), m1 = at(clamp(la + .02, 0, 1)), vert = Math.abs(m1.x - m0.x) < Math.abs(m1.y - m0.y), auto = (o.shift || o.shiftFrom || o.shiftTo) && !o.bend && o.labelDx == null && o.labelDy == null;
-      const sideOf = o.labelSide || (auto && vert && ls.length ? (m.x < (A.cx + B.cx) / 2 ? 'left' : 'right') : null), dy = o.labelDy ?? (auto && !vert ? (m.y < (A.cy + B.cy) / 2 ? -26 : 26) : 0);
-      const flip = sideOf === 'left' && o.step, cxStep = flip ? bw / 2 - 19 : -bw / 2 + 19, tx = -bw / 2 + (o.step && !flip ? 47 : 12);
-      const svg = (ls.length ? rect(-bw / 2, -bh / 2, bw, bh, 19, theme.card, theme.line, 1.5) : '') + (o.step ? `<circle cx="${cxStep}" r="19" fill="${o.stepColor || theme.accent}"/>` + text(cxStep, 7.5, o.step, { size: 21, weight: 800, fill: onColor(o.stepColor || theme.accent), anchor: 'middle' }) : '')
-        + ls.map((l, i) => text(tx, -ls.length * 13 + i * 26 + 20, l, { size: fs, weight: 600 })).join('');
-      const dx = o.labelDx ?? (sideOf ? (sideOf === 'right' ? 1 : -1) * (o.step ? bw / 2 - 19 : bw / 2 + 10) : 0); // the badge sits on the line, the words to that side
-      nd.tag = this.node(m.x + dx, m.y + dy, svg, bw, bh, { layer: 'top', tagOf: nd });
-    }
     /* cycle(): evenly spaced dots that never stop. o: {n, trips, color, label, offset} */
     nd.cycle = (co = {}) => { const n = co.n || 1, trips = co.trips || 1; for (let i = 0; i < n; i++) { const dot = nd.send(0, { ...co, dur: .01 }), base = Node.prototype.apply; dot.tracks = {}; dot.cyc = true; dot.apply = t => { const f = (t / this.duration * trips + i / n + (co.offset || 0)) % 1, pt = at(f); dot.x = pt.x; dot.y = pt.y; dot.tracks.o = [{ t: -1, dur: 0, from: 0, to: clamp(Math.min(f, 1 - f) * len / 16, 0, 1), e: 'linear' }]; return base.call(dot, t); }; } return nd; };
     nd.draw = (t, dur = .7) => nd.set('p', t, dur, 0, 1);
@@ -476,7 +530,7 @@ class Scene {
       // on a steep road the post stands beside it, so the arm crosses the traffic
       const pt = at(f), q1 = at(f - .02), q2 = at(f + .02), steep = Math.abs(q2.y - q1.y) > Math.abs(q2.x - q1.x);
       const g = Kit.gate(), post = this.node(pt.x - (steep ? 46 : 0), pt.y - (steep ? 8 : 30), g.post, 44, 78, { layer: 'top', ox: 0, oy: 38 });
-      post.gateOf = nd; post.full = { x: -22, y: -40, w: 44, h: 80 };
+      nd.fixed = true; post.gateOf = nd; post.full = { x: -22, y: -40, w: 44, h: 80 };
       post.arm = new Node(this, 0, -20, g.arm, { x: 0, y: 0, w: 0, h: 0 }, { parent: post.el, child: true });
       const up = -64; post.arm.set('r', -1, 0, go.open ? up : 0, go.open ? up : 0);
       post.open = t => { post.arm.set('r', t, .5, post.arm.last('r', 0), up, 'back'); return post; };
